@@ -1,5 +1,4 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
@@ -285,64 +284,6 @@ try {
     scene.add(car);
     traffic.push(car);
   }
-
-  // Load a genuine textured CC0 vehicle mesh. Procedural cars remain as a safe fallback
-  // if the external asset cannot be reached or the browser is offline.
-  const REAL_CAR_MODEL_URL = "https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922";
-  const realCarLoader = new GLTFLoader();
-  function installRealModel(template, car, paintColor) {
-    const model = template.clone(true);
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = new THREE.Vector3();
-    bounds.getSize(size);
-    // Normalize the longest horizontal axis to the game's forward Z axis.
-    if (size.x > size.z) model.rotation.y = Math.PI / 2;
-    model.updateMatrixWorld(true);
-    const normalizedBounds = new THREE.Box3().setFromObject(model);
-    const normalizedSize = new THREE.Vector3();
-    normalizedBounds.getSize(normalizedSize);
-    const scale = 4.05 / Math.max(normalizedSize.z, 0.001);
-    model.scale.setScalar(scale);
-    model.updateMatrixWorld(true);
-    const scaledBounds = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    scaledBounds.getCenter(center);
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    model.position.y -= scaledBounds.min.y;
-    model.traverse((node) => {
-      if (!node.isMesh) return;
-      node.castShadow = true;
-      node.receiveShadow = true;
-      if (node.material) {
-        const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
-        const tinted = sourceMaterials.map((sourceMaterial) => {
-          const copy = sourceMaterial.clone();
-          if (copy.color) copy.color.multiply(new THREE.Color(paintColor));
-          copy.roughness = Math.min(copy.roughness ?? 0.5, 0.48);
-          return copy;
-        });
-        node.material = Array.isArray(node.material) ? tinted : tinted[0];
-      }
-    });
-    while (car.children.length) car.remove(car.children[0]);
-    car.add(model);
-    car.userData.usingRealModel = true;
-  }
-  realCarLoader.load(
-    REAL_CAR_MODEL_URL,
-    (gltf) => {
-      const template = gltf.scene;
-      installRealModel(template, player, 0xffffff);
-      for (const car of traffic) {
-        const color = colors[traffic.indexOf(car) % colors.length];
-        installRealModel(template, car, color);
-      }
-      console.info("DZ DRIVE: CC0 realistic vehicle model loaded.");
-    },
-    undefined,
-    (error) => console.warn("DZ DRIVE: realistic model unavailable; using procedural fallback.", error)
-  );
 
   const keys = new Set();
   addEventListener("keydown", (event) => {
