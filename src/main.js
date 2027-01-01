@@ -4,6 +4,11 @@ const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
 const statusLabel = document.querySelector("#status");
 const errorLabel = document.querySelector("#error");
+const distanceLabel = document.querySelector("#distance");
+const overtakesLabel = document.querySelector("#overtakes");
+const boostFill = document.querySelector("#boost-fill");
+const boostValue = document.querySelector("#boost-value");
+const pauseButton = document.querySelector("#pause");
 
 try {
   const scene = new THREE.Scene();
@@ -423,6 +428,16 @@ try {
   let speed = 0;
   let elapsed = 0;
   let collisionCooldown = 0;
+  let distanceKm = 0;
+  let overtakes = 0;
+  let boost = 100;
+  let paused = false;
+  const countedTraffic = new WeakSet();
+  pauseButton.addEventListener("click", () => {
+    paused = !paused;
+    pauseButton.textContent = paused ? "متابعة" : "إيقاف مؤقت";
+    statusLabel.textContent = paused ? "اللعبة متوقفة مؤقتاً" : "استأنفت القيادة";
+  });
   document.querySelector("#reset").addEventListener("click", () => {
     player.userData.laneOffset = 0;
     player.position.x = roadCenterX(player.position.z);
@@ -491,12 +506,12 @@ try {
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
     const accelerating = keys.has("arrowup") || keys.has("w");
-    const braking = keys.has("arrowdown") || keys.has("s");
+    const braking = keys.has("arrowdown") || keys.has("s");\n    const nitroActive = (keys.has("shift") || keys.has(" ")) && boost > 0 && !braking;\n    boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    speed += (accelerating ? 38 : -12) * dt;
+    speed += (accelerating ? 38 : -12) * dt;\n    if (nitroActive) speed += 72 * dt;
     if (braking) speed -= 55 * dt;
-    speed = THREE.MathUtils.clamp(speed, 0, 190);
+    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);\n    distanceKm += (speed / 3.6) * dt / 1000;\n    distanceLabel.textContent = distanceKm.toFixed(2);\n    boostFill.style.width = `${boost}%`;\n    boostValue.textContent = `${Math.round(boost)}%`;
 
     // World +X is screen-right from the chase camera, so left input must move toward -X.
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
