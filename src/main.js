@@ -468,6 +468,23 @@ try {
   // First open-world district: a compact Algerian coastal town with connected streets.
   const freeWorld = new THREE.Group();
   scene.add(freeWorld);
+  // Cinematic environment details: distant atmospheric haze and roadside light poles.
+  const streetLights = [];
+  const poleMat = material(0x4b5557,0.48);
+  const lampGlowMat = new THREE.MeshStandardMaterial({color:0xffe7ba,emissive:0xffbf72,emissiveIntensity:0.15});
+  for(let i=0;i<12;i++){
+    const x=(i%2===0?-1:1)*(12.5+(i%3)*1.5), z=-12-Math.floor(i/2)*20;
+    const pole=new THREE.Group();
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,5.8,8),poleMat);
+    stem.position.y=2.9;pole.add(stem);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.1,0.12),poleMat);
+    arm.position.set(x<0?0.65:-0.65,5.55,0);pole.add(arm);
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.16,0.38),lampGlowMat);
+    lamp.position.set(x<0?1.3:-1.3,5.48,0);pole.add(lamp);
+    const glow=new THREE.PointLight(0xffd49a,0,15,2);
+    glow.position.copy(lamp.position);glow.position.y+=0.05;pole.add(glow);
+    pole.position.set(roadCenterX(z)+x,0,z);freeWorld.add(pole);streetLights.push(glow);
+  }
   const worldRoadMat = new THREE.MeshStandardMaterial({ color: 0x343a3b, roughness: 0.94 });
   const sidewalkMat = material(0xb9b5a9, 0.95);
   const houseMats = [0xd8c7aa, 0xcbb89c, 0xe0d6c3, 0xbcae98].map(c => material(c, 0.9));
@@ -525,6 +542,7 @@ try {
   let heading = 0;
   let lateralVelocity = 0;
   const freeWorldButton = document.querySelector("#free-roam");
+  const lampPosts = streetLights;
   function setFreeRoam(enabled) {
     freeRoam = enabled;
     road.visible = !enabled;
@@ -644,6 +662,7 @@ try {
     player.userData.cabinGlow.intensity=nightMode?0.35:0;
     sun.intensity=nightMode?0.12:2.35;
     nightAmbient.visible=nightMode;
+    lampPosts.forEach(light=>light.intensity=nightMode?1.6:0);
     skyDome.visible=!nightMode;
     sunDisc.visible=!nightMode;
     scene.background.set(nightMode ? 0x101a32 : 0x9bb6c0);
