@@ -101,11 +101,14 @@ try {
 
   const roadside = [];
   const railSegments = [];
+  const roadEdges = [];
   for (let z = 78; z > -420; z -= 8) {
     for (const side of [-1, 1]) {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 8.2), lanePaint);
       edge.position.set(roadCenterX(z) + side * 8.35, 0.03, z - 4);
+      edge.userData.roadOffset = side * 8.35;
       scene.add(edge);
+      roadEdges.push(edge);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 8.2), material(0x9a9c96, 0.55));
       rail.position.set(roadCenterX(z) + side * 9.1, 0.52, z - 4);
       scene.add(rail);
@@ -239,8 +242,9 @@ try {
     scene.add(building);
     scenery.push(building);
   }
-  for (let i = 0, z = 24; z > -410; z -= 72, i++) {
-    addRoadsideBuilding(i % 2 ? 1 : -1, z, i);
+  for (let i = 0, z = 24; z > -410; z -= 58, i++) {
+    addRoadsideBuilding(-1, z, i);
+    addRoadsideBuilding(1, z - 24, i + 1);
   }
 
   const lanes = [-5.4, 0, 5.4];
@@ -512,12 +516,20 @@ try {
       if (mark.position.z > 32) mark.position.z -= 490;
       mark.position.x = roadCenterX(mark.position.z) + mark.userData.roadOffset;
     }
+    for (const edge of roadEdges) {
+      edge.position.z += playerSpeed * dt;
+      if (edge.position.z > 32) edge.position.z -= 490;
+      edge.position.x = roadCenterX(edge.position.z) + edge.userData.roadOffset;
+    }
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
       if (post.position.z > 32) post.position.z -= 490;
       post.position.x = roadCenterX(post.position.z) + post.userData.roadOffset;
     }
     for (const rail of railSegments) {
+      rail.z += playerSpeed * dt;
+      if (rail.z > 32) rail.z -= 490;
+      rail.mesh.position.z = rail.z;
       rail.mesh.position.x = roadCenterX(rail.z) + rail.side * 9.1;
     }
     for (const item of scenery) {
