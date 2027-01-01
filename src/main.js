@@ -15,6 +15,9 @@ try {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.prepend(renderer.domElement);
@@ -38,6 +41,27 @@ try {
   ground.receiveShadow = true;
   scene.add(ground);
 
+  // Subtle procedural asphalt grain, generated locally (no external texture dependency).
+  const roadCanvas = document.createElement("canvas");
+  roadCanvas.width = 256; roadCanvas.height = 256;
+  const roadCtx = roadCanvas.getContext("2d");
+  roadCtx.fillStyle = "#343a3a"; roadCtx.fillRect(0, 0, 256, 256);
+  let grain = 9137;
+  for (let i = 0; i < 2600; i++) {
+    grain = (grain * 1664525 + 1013904223) >>> 0;
+    const x = grain % 256;
+    grain = (grain * 1664525 + 1013904223) >>> 0;
+    const y = grain % 256;
+    const shade = 48 + (grain % 48);
+    roadCtx.fillStyle = `rgba(${shade},${shade + 3},${shade + 3},0.22)`;
+    roadCtx.fillRect(x, y, 1 + (grain % 2), 1);
+  }
+  const roadTexture = new THREE.CanvasTexture(roadCanvas);
+  roadTexture.wrapS = roadTexture.wrapT = THREE.RepeatWrapping;
+  roadTexture.repeat.set(2, 24);
+  roadTexture.colorSpace = THREE.SRGBColorSpace;
+  asphalt.map = roadTexture;
+  asphalt.roughness = 0.96;
   const road = new THREE.Mesh(new THREE.PlaneGeometry(17, 500), asphalt);
   road.rotation.x = -Math.PI / 2;
   road.position.z = -170;
@@ -141,9 +165,30 @@ try {
     ];
     const profile = profiles[modelIndex % profiles.length];
     car.userData.modelName = profile.name;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(profile.width, 0.64, profile.length), material(color, 0.34));
-    body.position.y = 0.74;
+    // Beveled body shell: rounded corners catch highlights more naturally than a box.
+    const shellShape = new THREE.Shape();
+    const halfW = profile.width / 2;
+    const bodyH = 0.64;
+    const radius = 0.18;
+    shellShape.moveTo(-halfW + radius, 0);
+    shellShape.lineTo(halfW - radius, 0);
+    shellShape.quadraticCurveTo(halfW, 0, halfW, radius);
+    shellShape.lineTo(halfW, bodyH - radius);
+    shellShape.quadraticCurveTo(halfW, bodyH, halfW - radius, bodyH);
+    shellShape.lineTo(-halfW + radius, bodyH);
+    shellShape.quadraticCurveTo(-halfW, bodyH, -halfW, bodyH - radius);
+    shellShape.lineTo(-halfW, radius);
+    shellShape.quadraticCurveTo(-halfW, 0, -halfW + radius, 0);
+    const shellGeometry = new THREE.ExtrudeGeometry(shellShape, {
+      depth: profile.length - 0.24, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.055, bevelThickness: 0.055, curveSegments: 5
+    });
+    shellGeometry.translate(0, 0.42, -(profile.length - 0.24) / 2);
+    const body = new THREE.Mesh(shellGeometry, new THREE.MeshStandardMaterial({
+      color, roughness: 0.28, metalness: 0.24
+    }));
     body.castShadow = true;
+    body.receiveShadow = true;
     car.add(body);
 
     const hood = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.2, profile.hoodL), material(color, 0.32));
@@ -179,12 +224,26 @@ try {
     rearBumper.position.set(0, 0.48, -profile.length / 2 - 0.03);
     car.add(rearBumper);
 
-    for (const x of [-0.98, 0.98]) {
-      for (const z of [-1.2, 1.2]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.23, 14), dark);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(x, 0.43, z);
-        car.add(wheel);
+    const wheelX = profile.width * 0.51;
+    const wheelZ = profile.length * 0.32;
+    for (const x of [-wheelX, wheelX]) {
+      for (const z of [-wheelZ, wheelZ]) {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 20), dark);
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(x, 0.43, z);
+        tire.castShadow = true;
+        car.add(tire);
+        const rim = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.205, 0.205, 0.252, 16),
+          new THREE.MeshStandardMaterial({ color: 0xaeb6b8, metalness: 0.82, roughness: 0.25 })
+        );
+        rim.rotation.z = Math.PI / 2;
+        rim.position.set(x * 1.012, 0.43, z);
+        car.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.258, 12), material(0x343b3d, 0.35));
+        hub.rotation.z = Math.PI / 2;
+        hub.position.set(x * 1.02, 0.43, z);
+        car.add(hub);
       }
     }
 
