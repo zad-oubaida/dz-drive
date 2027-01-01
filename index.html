@@ -12,9 +12,9 @@
   <main id="game">
     <div class="topbar">
       <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
-      <div class="speed-box"><strong id="speed">0</strong><span>KM/H</span></div>
+      <div class="hud-stats"><div class="speed-box"><strong id="speed">0</strong><span>KM/H</span></div><div class="stat-box"><strong id="distance">0.00</strong><span>KM</span></div><div class="stat-box"><strong id="overtakes">0</strong><span>تجاوز</span></div></div>
     </div>
-    <div class="hint">استعمل الأسهم أو WASD أو أزرار اللمس للقيادة</div>
+    <div class="hint">الأسهم أو WASD للقيادة · Shift أو زر نيترو للتسارع الفائق</div><div class="boost-panel"><span>نيترو</span><div class="boost-track"><div id="boost-fill"></div></div><strong id="boost-value">100%</strong><button id="pause" type="button">إيقاف مؤقت</button></div>
     <section class="touch-controls" aria-label="أزرار القيادة باللمس">
       <div class="steering-controls">
         <button class="control-btn" type="button" data-key="arrowleft" aria-label="يسار">◀</button>
@@ -22,7 +22,7 @@
       </div>
       <div class="pedal-controls">
         <button class="control-btn brake-btn" type="button" data-key="arrowdown">فرامل</button>
-        <button class="control-btn accelerate-btn" type="button" data-key="arrowup">تسارع</button>
+        <button class="control-btn accelerate-btn" type="button" data-key="arrowup">تسارع</button><button class="control-btn nitro-btn" type="button" data-key="shift">نيترو</button>
       </div>
     </section>
     <div class="bottom-bar"><span id="status">جاهز للانطلاق</span><button id="reset" type="button">إعادة التشغيل</button></div>
