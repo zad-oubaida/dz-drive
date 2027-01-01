@@ -1,6 +1,6 @@
 import { createRoad, updateRoad, getLanePositions } from './road.js';
-import { createCar, updateCar, resetCar, checkCollision, CAR_MODELS, drawCar } from './car.js';
-import { updateSpeed, updateStatus, updateScore } from './ui.js';
+import { createCar, updateCar, resetCar, checkCollision, drawCar, CAR_MODELS, getCarSpecs } from './car.js';
+import { updateSpeed, updateStatus, updateScore, updateHighScore } from './ui.js';
 
 // Initialize game state
 const state = {
@@ -11,17 +11,30 @@ const state = {
   level: 1,
   particles: [],
 
-  // New HUD state
-  distance: 0.00,           // مسافة مقطوعة (KM)
-  overtakes: 0,            // عدد عمليات التجاوز
-  boostActive: false,      // هل النيترو مشغل
-  boostLevel: 100,         // مستوى النيترو (0-100%)
-  isPaused: false,         // هل اللعبة موقفة
-  isNightMode: false,      // وضع النهار/الليل
-  hornActive: false,       // هل البوق مشغل
+  // Forza-like state
+  distance: 0.00,
+  overtakes: 0,
+  gear: 1,
+  currentRPM: 0,
+  maxRPM: 6500,
 
-  // Car model
+  // Boost/Nitro state
+  boostActive: false,
+  boostLevel: 100,
+  nitroConsumption: 0,
+
+  // Car selection
   carModel: 'renaultSymbol',
+
+  // Pause & toggles
+  isPaused: false,
+  isNightMode: false,
+  hornActive: false,
+
+  // Performance tracking
+  lapTime: 0,
+  bestLap: 0,
+  sectorTimes: [0, 0, 0]
 };
 
 // DOM elements
@@ -55,24 +68,22 @@ const ctx = canvas.getContext('2d');
 window.addEventListener('resize', () => {
   canvas.width = gameDiv.clientWidth;
   canvas.height = gameDiv.clientHeight - 100;
-  // Recreate road with new dimensions
   road = createRoad(canvas.width, canvas.height);
-  car = resetCar(canvas.width, canvas.height);
-  state.carModel = 'renaultSymbol'; // Reset to default model
+  car = resetCar(state.carModel, canvas.width, canvas.height);
   scoreEl.style.right = '20px';
 });
 
 // Initialize game objects
 let road = createRoad(canvas.width, canvas.height);
-let car = resetCar(canvas.width, canvas.height, state.carModel);
+let car = resetCar(state.carModel, canvas.width, canvas.height);
 let trafficCars = [];
 let particles = [];
 let gameLoopId = 0;
 
-// Power and friction settings
-const CAR_POWER = 0.8;
-const FRICTION = 0.99;
+// Game settings
 const MAX_SPEED = 180;
+const GEAR_RATIOS = [3.2, 2.1, 1.5, 1.2, 1.0, 0.8];
+const FINAL_DRIVE = 3.5;
 
 // Input handling
 const keys = {
@@ -84,18 +95,15 @@ const keys = {
   a: false,
   s: false,
   d: false,
-  Shift: false,     // لنيترو
+  Shift: false
 };
 
-// Handle keyboard input
 document.addEventListener('keydown', (e) => {
   if (keys.hasOwnProperty(e.key)) {
     keys[e.key] = true;
-    e.preventDefault();
-  }
-  // nitro with Shift
-  if (e.key === 'Shift') {
-    keys.Shift = true;
+    if (e.key === 'Shift') {
+      keys.Shift = true;
+    }
     e.preventDefault();
   }
 });
@@ -165,43 +173,52 @@ function gameLoop(timestamp) {
   const deltaTime = timestamp - lastTime;
   lastTime = timestamp;
 
-  // Update boost/ nitro state
+  // Update boost/nitro state
   if (keys.Shift) {
-    state.boostLevel = Math.max(0, state.boostLevel - 1); // استهلاك النيترو
+    state.boostLevel = Math.max(0, state.boostLevel - 2); // Consume nitro
     state.boostActive = state.boostLevel > 0;
-    if (state.boostLevel <= 0) {
-      state.boostActive = false;
-    }
   } else {
-    // regenerating nitro slowly when not used
+    // Regenerate nitro slowly
     if (state.boostLevel < 100) {
-      state.boostLevel = Math.min(100, state.boostLevel + 0.5);
+      state.boostLevel = Math.min(100, state.boostLevel + 1);
     }
+    state.boostActive = false;
   }
 
-  // Update car physics
-  car = updateCar(car, keys, deltaTime, canvas.width, canvas.height, CAR_POWER, FRICTION, MAX_SPEED, state.boostActive);
+  // Update car physics with Forza-like system
+  car = updateCar(car, keys, deltaTime, canvas.width, canvas.height, state.boostActive);
+
+  // Update RPM and gear
+  const speedKmH = Math.abs(car.velocity.x) * 3.6;
+  state.currentRPM = Math.max(1000, Math.min(6500, Math.round(speedKmH * 100 / (car.gear * 10))));
+
+  // Gear shifting logic
+  if (keys.ArrowUp && state.currentRPM > state.maxRPM * 0.85 && car.gear < 6) {
+    car.gear += 1;
+    state.currentRPM = 1000; // Reset RPM after shift up
+  }
+  if (keys.ArrowDown && car.currentRPM < 2000 && car.gear > 1) {
+    car.gear -= 1;
+    state.currentRPM = 5000; // Reset RPM after shift down
+  }
 
   // Update speed display
   state.speed = Math.round(car.velocity.x * 3.6);
   state.speed = Math.max(0, Math.min(MAX_SPEED, state.speed));
   updateSpeed(state.speed);
 
-  // Update distance (based on speed and time)
-  state.distance += (state.speed * deltaTime / 3600) / 10; // Convert to KM
+  // Update distance
+  state.distance += (state.speed * deltaTime / 3600) / 10;
   document.getElementById('distance').textContent = state.distance.toFixed(2);
 
-  // Update overtakes count (simplified - check if we pass traffic cars)
-  // Check for overtakes against traffic
+  // Update overtakes
   for (const tc of trafficCars) {
     if (
       car.x + car.width / 2 > tc.x - tc.width / 2 &&
       car.x - car.width / 2 < tc.x + tc.width / 2 &&
-      car.y < tc.y && // We're behind the traffic car
-      state.lastOvertakeY === undefined || car.y < state.lastOvertakeY
+      car.y < tc.y
     ) {
       state.overtakes++;
-      state.lastOvertakeY = car.y + car.height;
       document.getElementById('overtakes').textContent = state.overtakes;
     }
   }
@@ -223,7 +240,7 @@ function gameLoop(timestamp) {
   // Remove off-screen traffic cars
   trafficCars = trafficCars.filter(tc => tc.y < canvas.height + 100);
 
-  // Check collisions with traffic
+  // Check collisions
   for (const tc of trafficCars) {
     if (
       Math.abs(car.x - tc.x) < (car.width + tc.width) / 2 &&
@@ -236,9 +253,7 @@ function gameLoop(timestamp) {
       ctx.font = '30px Arial';
       ctx.textAlign = 'center';
       ctx.fillText('اصطدمت بسيارة', canvas.width / 2, canvas.height / 2);
-      // Add particles
       spawnParticles(car.x, car.y, '#e74c3c');
-      // Update high score
       if (state.score > state.highScore) {
         state.highScore = state.score;
         localStorage.setItem('dzDriveHighScore', state.highScore.toString());
@@ -264,7 +279,7 @@ function gameLoop(timestamp) {
 
   // Update score
   state.score += deltaTime / 1000;
-  updateStatus(`السرعة: ${state.speed} KM/H | مستوى: ${state.level}`);
+  updateStatus(`السرعة: ${state.speed} KM/H | مستوى: ${state.level} | سرعة المحرك: ${state.currentRPM} RPM`);
   scoreEl.textContent = `النقاط: ${Math.floor(state.score)}`;
 
   // Continue game loop
@@ -273,11 +288,11 @@ function gameLoop(timestamp) {
 
 // Draw game function
 function drawGame() {
-  // Clear canvas (keep the clear, but draw road first via separate function)
+  // Clear canvas
   ctx.fillStyle = '#0a0a1a';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Draw road using dedicated function
+  // Draw road
   drawRoad(ctx, road, canvas.width);
 
   // Draw traffic cars
@@ -290,7 +305,7 @@ function drawGame() {
     ctx.fillText('🚙', tc.x, tc.y + 12);
   }
 
-  // Draw car using the enhanced drawCar function
+  // Draw car with Forza-like graphics
   drawCar(ctx, car, canvas.width, canvas.height);
 
   // Draw particles
@@ -305,7 +320,6 @@ function drawGame() {
   const laneWidth = canvas.width / 4;
   for (let i = 1; i <= 3; i++) {
     const x = canvas.width * i / 4;
-    // Dashed line
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -326,10 +340,6 @@ function startGame() {
   state.overtakes = 0;
   state.boostLevel = 100;
   state.boostActive = false;
-  state.isPaused = false;
-  state.isNightMode = false;
-  state.hornActive = false;
-  state.lastOvertakeY = undefined;
   car = resetCar(state.carModel, canvas.width, canvas.height);
   road = createRoad(canvas.width, canvas.height);
   trafficCars = createTrafficCars(3, road);
@@ -337,7 +347,6 @@ function startGame() {
   updateSpeed(0);
   updateStatus('جاهز للانطلاق');
   errorEl.textContent = '';
-  scoreEl.textContent = 'النقاط: 0';
   document.getElementById('distance').textContent = '0.00';
   document.getElementById('overtakes').textContent = '0';
   document.getElementById('boost-value').textContent = '100%';
@@ -378,12 +387,16 @@ style.textContent `
     padding: 8px 16px;
     border-radius: 20px;
     border: 1px solid #1e1e3a;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #e83e8c;
   }
 
   .stat-box {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     background: #0d0c1a;
     padding: 8px 16px;
     border-radius: 20px;
@@ -393,22 +406,46 @@ style.textContent `
     text-align: center;
   }
 
+  .stat-box strong {
+    color: #e83e8c;
+    font-size: 1.5rem;
+  }
+
+  .stat-box span {
+    font-size: 0.7rem;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
   /* Boost Panel */
   .boost-panel {
     background: linear-gradient(135deg, #1a0a2e 0%, #0d0c1a 100%);
     padding: 15px 20px;
-    border-top: 2px solid #1e1e3a;
+    border-top: 2px solid #3e0e45;
     border-radius: 0 0 8px 8px;
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
 
+  .boost-panel .boost-label {
+    color: #aaa;
+    font-size: 0.85rem;
+  }
+
+  .boost-panel .boost-value {
+    color: #fff;
+    font-size: 1.2rem;
+    min-width: 40px;
+    text-align: right;
+  }
+
   .boost-panel .boost-track {
-    width: 150px;
-    height: 8px;
+    width: 200px;
+    height: 12px;
     background: #1e1e3a;
-    border-radius: 4px;
+    border-radius: 6px;
     overflow: hidden;
     margin: 0 10px;
   }
@@ -430,7 +467,7 @@ style.textContent `
   .touch-controls {
     padding: 15px 20px;
     background: linear-gradient(135deg, #1a0a2e 0%, #0d0c1a 100%);
-    border-top: 2px solid #1e1e3a;
+    border-top: 2px solid #3e0e45;
     margin-top: 10px;
   }
 
@@ -464,6 +501,10 @@ style.textContent `
     background: #d62a7a;
   }
 
+  .control-btn:active {
+    transform: scale(0.95);
+  }
+
   .brake-btn {
     background: #e74c3c;
   }
@@ -475,10 +516,6 @@ style.textContent `
 
   .nitro-btn {
     background: #e67e22;
-  }
-
-  .control-btn:active {
-    transform: scale(0.95);
   }
 
   /* Buttons in boost panel */
@@ -502,6 +539,8 @@ style.textContent `
     display: none;
     font-size: 0.85rem;
     color: #ff8888;
+    background: rgba(255, 0, 0, 0.15);
+    border-color: #ff6b35;
   }
 `;
 
