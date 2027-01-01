@@ -240,3 +240,12 @@ body {
 #pause { border:1px solid #b99a55; border-radius:9px; padding:6px 10px; color:#f8e9c1; background:#173d31; cursor:pointer; }
 .nitro-btn { min-width:76px; color:#fff1b7; border-color:#e8b94f; background:rgba(117,70,12,.88); }
 @media(max-width:700px) { .topbar { padding:10px; } .hud-stats { gap:5px; } .speed-box { padding:7px 9px; } .stat-box { min-width:52px; padding:6px; } .boost-panel { font-size:.78rem; gap:7px; } .nitro-btn { min-width:66px; min-height:48px; } }
+
+
+/* Extra controls: camera, lighting cycle and horn */
+.boost-panel { flex-wrap:wrap; }
+.boost-panel button { font:600 12px/1.2 "Segoe UI",Tahoma,sans-serif; white-space:nowrap; }
+#camera-toggle,#weather-toggle,#horn { border:1px solid rgba(226,190,105,.55); border-radius:9px; padding:7px 9px; color:#f8e9c1; background:#173d31; cursor:pointer; }
+#horn { background:#5a3021; }
+#camera-toggle:active,#weather-toggle:active,#horn:active,#pause:active { transform:scale(.96); }
+@media(max-width:700px) { .boost-panel { justify-content:center; } .boost-panel button { padding:7px; font-size:11px; } }
