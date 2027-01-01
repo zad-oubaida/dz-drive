@@ -333,10 +333,32 @@ try {
     hood.position.set(0, 1.05, profile.length * 0.34);
     car.add(hood);
 
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW, profile.cabinH, profile.cabinL), glass);
+    // Sculpted roof and dark glass: separate surfaces create a more legible
+    // production-car silhouette than a single opaque cabin block.
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(profile.cabinW, profile.cabinH, profile.cabinL),
+      new THREE.MeshPhysicalMaterial({ color: 0x263b40, roughness: 0.2, metalness: 0.16, clearcoat: 0.8 })
+    );
     cabin.position.set(0, profile.cabinY, -0.12);
     cabin.castShadow = true;
     car.add(cabin);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(profile.cabinW * 0.91, 0.075, profile.cabinL * 0.76),
+      new THREE.MeshPhysicalMaterial({ color, roughness: 0.27, metalness: 0.38, clearcoat: 0.9 })
+    );
+    roof.position.set(0, profile.cabinY + profile.cabinH * 0.51, -0.12);
+    car.add(roof);
+    // Front/rear glass inserts and visible rubber seals.
+    const glassPanel = new THREE.MeshStandardMaterial({ color: 0x17272d, roughness: 0.16, metalness: 0.12 });
+    const frontScreen = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW * 0.83, profile.cabinH * 0.68), glassPanel);
+    frontScreen.position.set(0, profile.cabinY - 0.015, -0.12 + profile.cabinL * 0.505);
+    frontScreen.rotation.x = -0.2;
+    car.add(frontScreen);
+    const rearScreen = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW * 0.8, profile.cabinH * 0.62), glassPanel);
+    rearScreen.position.set(0, profile.cabinY - 0.01, -0.12 - profile.cabinL * 0.505);
+    rearScreen.rotation.y = Math.PI;
+    rearScreen.rotation.x = 0.2;
+    car.add(rearScreen);
 
     // Windscreen panels, rubber seals and a subtle dashboard silhouette.
     const windshieldMat = new THREE.MeshStandardMaterial({color:0x29434b,roughness:0.22,metalness:0.08});
@@ -351,15 +373,31 @@ try {
 
     // Side window strips and mirrors make each silhouette read more clearly.
     for (const side of [-1, 1]) {
-      const sideWindow = new THREE.Mesh(new THREE.BoxGeometry(0.045, profile.cabinH * 0.72, profile.cabinL * 0.82), glass);
+      const sideWindow = new THREE.Mesh(new THREE.BoxGeometry(0.035, profile.cabinH * 0.69, profile.cabinL * 0.78), glassPanel);
       sideWindow.position.set(side * (profile.cabinW / 2 + 0.012), profile.cabinY + 0.015, -0.12);
       car.add(sideWindow);
-      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.12), material(color, 0.4));
-      mirrorStem.position.set(side * (profile.width / 2 + 0.12), 1.13, 0.62);
+      // B-pillars, door shut-lines and handles add recognisable body detailing.
+      const pillarMat = material(0x101719, 0.42);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.055, profile.cabinH * 0.76, 0.075), pillarMat);
+      pillar.position.set(side * (profile.cabinW / 2 + 0.035), profile.cabinY, -0.18);
+      car.add(pillar);
+      for (const doorZ of [-0.72, 0.48]) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.43, 0.018), material(0x252b2c, 0.8));
+        seam.position.set(side * (profile.width * 0.493), 0.76, doorZ);
+        car.add(seam);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.045, 0.19), material(0xb8bfc0, 0.35));
+        handle.position.set(side * (profile.width * 0.505), 0.91, doorZ + 0.1);
+        car.add(handle);
+      }
+      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.075, 0.13), material(color, 0.4));
+      mirrorStem.position.set(side * (profile.width / 2 + 0.1), 1.13, 0.62);
       car.add(mirrorStem);
-      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.22), material(color, 0.35));
-      mirror.position.set(side * (profile.width / 2 + 0.2), 1.18, 0.62);
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.23), material(color, 0.32));
+      mirror.position.set(side * (profile.width / 2 + 0.18), 1.18, 0.62);
       car.add(mirror);
+      const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.16), glassPanel);
+      mirrorGlass.position.set(side * (profile.width / 2 + 0.285), 1.18, 0.62);
+      car.add(mirrorGlass);
     }
 
     // Distinct front fascia: grille, lower intake and a strong bumper.
@@ -393,33 +431,61 @@ try {
         tire.rotation.z = Math.PI / 2;
         tire.castShadow = true;
         wheel.add(tire);
-        const rim = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.205, 0.205, 0.252, 16),
-          new THREE.MeshStandardMaterial({ color: 0xaeb6b8, metalness: 0.82, roughness: 0.25 })
-        );
+        const rimMetal = new THREE.MeshStandardMaterial({ color: 0xb8c1c3, metalness: 0.88, roughness: 0.2 });
+        const rimDark = material(0x30383b, 0.38);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.255, 24), rimMetal);
         rim.rotation.z = Math.PI / 2;
         rim.position.x = x * 0.012;
         wheel.add(rim);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.258, 12), material(0x343b3d, 0.35));
+        const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.26, 20), material(0x697174, 0.48));
+        brakeDisc.rotation.z = Math.PI / 2;
+        brakeDisc.position.x = x * 0.018;
+        wheel.add(brakeDisc);
+        // Five radial alloy spokes on the visible outer face.
+        for (let spokeIndex = 0; spokeIndex < 5; spokeIndex++) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.285), rimDark);
+          spoke.position.set(x * 0.56, 0, 0);
+          spoke.rotation.x = spokeIndex * Math.PI * 2 / 5;
+          wheel.add(spoke);
+        }
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.275, 16), material(0x343b3d, 0.32));
         hub.rotation.z = Math.PI / 2;
-        hub.position.x = x * 0.02;
+        hub.position.x = x * 0.03;
         wheel.add(hub);
         car.add(wheel);
         car.userData.wheels.push({ mesh: wheel, front: z > 0 });
       }
     }
 
-    const lampMaterial = new THREE.MeshStandardMaterial({
+    const lampMaterial = new THREE.MeshPhysicalMaterial({
       color: isPlayer ? 0xfff0b0 : 0xffe4b0,
-      emissive: isPlayer ? 0x332000 : 0x211000
+      emissive: isPlayer ? 0x332000 : 0x211000,
+      roughness: 0.18, clearcoat: 1
     });
+    const tailMaterial = new THREE.MeshStandardMaterial({ color: 0x9d1f1b, emissive: 0x360604, roughness: 0.25 });
     for (const x of [-profile.width * 0.34, profile.width * 0.34]) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.17, 0.07), lampMaterial);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.075), lampMaterial);
       lamp.position.set(x, 0.88, profile.length / 2 + 0.045);
       car.add(lamp);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.17, 0.06), material(0x9d1f1b, 0.4));
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.065), tailMaterial);
       tail.position.set(x, 0.84, -profile.length / 2 - 0.04);
       car.add(tail);
+      const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), material(0xffa52d, 0.3));
+      indicator.position.set(x + Math.sign(x) * 0.2, 0.88, profile.length / 2 + 0.05);
+      car.add(indicator);
+    }
+    // Front/rear registration plates and grille slats.
+    const plateMat = material(0xd9dedb, 0.48);
+    for (const zSign of [-1, 1]) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.025), plateMat);
+      plate.position.set(0, 0.58, zSign * (profile.length / 2 + 0.125));
+      if (zSign < 0) plate.rotation.y = Math.PI;
+      car.add(plate);
+    }
+    for (let slat = 0; slat < 3; slat++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.34, 0.018, 0.035), material(0x8c999b, 0.35));
+      bar.position.set(0, 0.68 + slat * 0.045, profile.length / 2 + 0.07);
+      car.add(bar);
     }
     return car;
   }
