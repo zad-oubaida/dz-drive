@@ -404,6 +404,86 @@ try {
     traffic.push(car);
   }
 
+
+  // First open-world district: a compact Algerian coastal town with connected streets.
+  const freeWorld = new THREE.Group();
+  scene.add(freeWorld);
+  const worldRoadMat = new THREE.MeshStandardMaterial({ color: 0x343a3b, roughness: 0.94 });
+  const sidewalkMat = material(0xb9b5a9, 0.95);
+  const houseMats = [0xd8c7aa, 0xcbb89c, 0xe0d6c3, 0xbcae98].map(c => material(c, 0.9));
+  const roadRects = [
+    [0, -38, 18, 150], [0, 20, 150, 16], [-48, -58, 16, 100],
+    [48, -58, 16, 100], [0, -112, 150, 16]
+  ];
+  for (const [x,z,w,d] of roadRects) {
+    const street = new THREE.Mesh(new THREE.PlaneGeometry(w,d), worldRoadMat);
+    street.rotation.x = -Math.PI/2; street.position.set(x,0.015,z); freeWorld.add(street);
+    const centerLine = new THREE.Mesh(new THREE.PlaneGeometry(0.16,d-5), lanePaint);
+    centerLine.rotation.x = -Math.PI/2; centerLine.position.set(x,0.03,z); freeWorld.add(centerLine);
+  }
+  // Town blocks and varied building silhouettes.
+  for (let row=0; row<5; row++) {
+    for (let col=0; col<6; col++) {
+      if ((row===2 && col>=2 && col<=3) || (row===4 && col===2)) continue;
+      const x = -66 + col*26;
+      const z = -5 - row*27;
+      const w = 10 + ((row+col)%3)*2;
+      const h = 5 + ((row*3+col)%4)*2.2;
+      const d = 11 + ((row+col*2)%3)*2;
+      const building = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), houseMats[(row+col)%houseMats.length]);
+      body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; building.add(body);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w+0.5,0.35,d+0.5), material(0x8d5946,0.9));
+      roof.position.y=h+0.16; building.add(roof);
+      const windowMat = new THREE.MeshStandardMaterial({color:0x385663,roughness:0.3,metalness:0.12});
+      for (const wx of [-w*0.25,w*0.25]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.4,1.45,0.08),windowMat);
+        win.position.set(wx,Math.min(h*0.65,h-1),d/2+0.05); building.add(win);
+      }
+      building.position.set(x,0,z); freeWorld.add(building);
+    }
+  }
+  // Coastal water and distant green hills frame the first explorable zone.
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(220,180), new THREE.MeshStandardMaterial({color:0x287f9b,roughness:0.28,metalness:0.12}));
+  sea.rotation.x=-Math.PI/2; sea.position.set(145,-0.05,-65); freeWorld.add(sea);
+  for (let i=0;i<9;i++) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1,18,12), material(i%2?0x526c4c:0x687c52,1));
+    hill.scale.set(18+(i%3)*8, 8+(i%4)*3, 22+(i%2)*10);
+    hill.position.set(-115+(i%3)*42, -3, -125+Math.floor(i/3)*42);
+    freeWorld.add(hill);
+  }
+  const landmarkCanvas=document.createElement("canvas");
+  landmarkCanvas.width=512; landmarkCanvas.height=128;
+  const landmarkCtx=landmarkCanvas.getContext("2d");
+  landmarkCtx.fillStyle="#12613f"; landmarkCtx.fillRect(0,0,512,128);
+  landmarkCtx.strokeStyle="#f0d77d"; landmarkCtx.lineWidth=7; landmarkCtx.strokeRect(5,5,502,118);
+  landmarkCtx.fillStyle="#fff"; landmarkCtx.font="bold 48px Tahoma"; landmarkCtx.textAlign="center";
+  landmarkCtx.fillText("DZ DRIVE  •  الساحل الجزائري",256,82);
+  const landmark=new THREE.Mesh(new THREE.PlaneGeometry(16,4),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(landmarkCanvas),roughness:0.8}));
+  landmark.position.set(0,8,-132); freeWorld.add(landmark);
+  let freeRoam = false;
+  let heading = 0;
+  const freeWorldButton = document.querySelector("#free-roam");
+  function setFreeRoam(enabled) {
+    freeRoam = enabled;
+    road.visible = !enabled;
+    ground.visible = !enabled;
+    laneMarks.forEach(o=>o.visible=!enabled);
+    roadEdges.forEach(o=>o.visible=!enabled);
+    roadside.forEach(o=>o.visible=!enabled);
+    railSegments.forEach(o=>o.mesh.visible=!enabled);
+    scenery.forEach(o=>o.visible=!enabled);
+    traffic.forEach(o=>o.visible=!enabled);
+    freeWorld.visible = enabled;
+    player.position.set(0,0,5);
+    player.userData.laneOffset=0;
+    heading=0; player.rotation.y=0; speed=0;
+    freeWorldButton.textContent = enabled ? "وضع الطريق السريع" : "استكشاف العالم";
+    statusLabel.textContent = enabled ? "استكشاف حر — الساحل الجزائري" : "الطريق السريع الجزائري";
+  }
+  freeWorld.visible=false;
+  freeWorldButton.addEventListener("click",()=>setFreeRoam(!freeRoam));
+
   const keys = new Set();
   addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
@@ -559,17 +639,29 @@ try {
 
     // World +X is screen-right from the chase camera, so left input must move toward -X.
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
-    player.userData.laneOffset = THREE.MathUtils.clamp(
-      player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
-    );
-    player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
-    player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
+    if (freeRoam) {
+      heading += steering * (0.75 + speed / 190) * dt;
+      player.rotation.y = heading;
+      const drive = accelerating ? 1 : braking ? -0.65 : 0;
+      player.position.x += Math.sin(heading) * (speed / 3.6) * dt * drive;
+      player.position.z -= Math.cos(heading) * (speed / 3.6) * dt * drive;
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -95, 95);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -145, 45);
+      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.035, 5, dt);
+    } else {
+      player.userData.laneOffset = THREE.MathUtils.clamp(
+        player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
+      );
+      player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
+      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
+    }
     for (const wheel of player.userData.wheels) {
       wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
       wheel.mesh.rotation.y = wheel.front ? -steering * 0.24 : 0;
     }
     const playerSpeed = speed / 3.6;
 
+    if (!freeRoam) {
     for (const mark of laneMarks) {
       mark.position.z += playerSpeed * dt;
       if (mark.position.z > 32) mark.position.z -= 490;
@@ -631,15 +723,25 @@ try {
       }
     }
 
+    }
+
     if (collisionCooldown === 0) {
-      if (speed < 1) statusLabel.textContent = "جاهز للانطلاق";
+      if (freeRoam) statusLabel.textContent = "استكشاف حر — الساحل الجزائري";
+      else if (speed < 1) statusLabel.textContent = "جاهز للانطلاق";
       else if (speed > 130) statusLabel.textContent = "سرعة مرتفعة — انتبه للطريق";
       else statusLabel.textContent = "الطريق السريع الجزائري";
     }
 
     speedLabel.textContent = Math.round(speed);
     const cameraRoadX = roadCenterX(-8);
-    if (hoodCamera) {
+    if (freeRoam) {
+      const behindX = player.position.x - Math.sin(heading) * 10;
+      const behindZ = player.position.z + Math.cos(heading) * 10;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, behindX, 4, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, 6, 4, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, behindZ, 4, dt);
+      camera.lookAt(player.position.x + Math.sin(heading)*8, 1.2, player.position.z - Math.cos(heading)*8);
+    } else if (hoodCamera) {
       camera.position.set(player.position.x, 2.15, player.position.z + 0.25);
       camera.lookAt(player.position.x, 1.65, player.position.z - 22);
     } else {
