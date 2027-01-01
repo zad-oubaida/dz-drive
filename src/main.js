@@ -74,6 +74,56 @@ try {
     }
   }
 
+
+  // Algerian highway scenery: palms, low roadside buildings and bilingual signs.
+  const scenery = [];
+  function addPalm(x, z, scale = 1) {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * scale, 0.2 * scale, 3.1 * scale, 7), material(0x806044));
+    trunk.position.y = 1.55 * scale;
+    tree.add(trunk);
+    for (let i = 0; i < 7; i++) {
+      const angle = (i / 7) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.22 * scale, 2.1 * scale, 5), material(0x315f3c));
+      leaf.position.set(Math.cos(angle) * 0.65 * scale, 3.05 * scale, Math.sin(angle) * 0.65 * scale);
+      leaf.rotation.z = Math.cos(angle) * 0.9;
+      leaf.rotation.x = Math.sin(angle) * 0.9;
+      tree.add(leaf);
+    }
+    tree.position.set(x, 0, z);
+    scene.add(tree);
+    scenery.push(tree);
+  }
+  function addRoadSign(x, z, title, subtitle, side) {
+    const sign = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.1, 0.16), material(0xb7b9b1));
+    pole.position.y = 1.55;
+    sign.add(pole);
+    const canvas = document.createElement("canvas");
+    canvas.width = 512; canvas.height = 220;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#12613f"; ctx.fillRect(0, 0, 512, 220);
+    ctx.strokeStyle = "#f0d77d"; ctx.lineWidth = 9; ctx.strokeRect(7, 7, 498, 206);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 48px Tahoma";
+    ctx.fillText(title, 256, 92);
+    ctx.font = "bold 30px Arial"; ctx.fillText(subtitle, 256, 155);
+    const texture = new THREE.CanvasTexture(canvas);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.8), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7 }));
+    panel.position.y = 3.0;
+    panel.rotation.y = side < 0 ? Math.PI : 0;
+    sign.add(panel);
+    sign.position.set(x, 0, z);
+    scene.add(sign);
+    scenery.push(sign);
+  }
+  for (let z = 38, i = 0; z > -420; z -= 34, i++) {
+    addPalm(-13.5 - (i % 2) * 2.5, z, 0.85 + (i % 3) * 0.12);
+    addPalm(13.5 + (i % 2) * 2.5, z - 15, 0.8 + (i % 4) * 0.1);
+  }
+  addRoadSign(-12.4, -62, "الجزائر", "ALGER", -1);
+  addRoadSign(12.4, -180, "وهران", "ORAN", 1);
+  addRoadSign(-12.4, -310, "الطريق السيار", "AUTOROUTE", -1);
+
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
     const car = new THREE.Group();
@@ -104,6 +154,19 @@ try {
     cabin.position.set(0, profile.cabinY, -0.12);
     cabin.castShadow = true;
     car.add(cabin);
+
+    // Side window strips and mirrors make each silhouette read more clearly.
+    for (const side of [-1, 1]) {
+      const sideWindow = new THREE.Mesh(new THREE.BoxGeometry(0.045, profile.cabinH * 0.72, profile.cabinL * 0.82), glass);
+      sideWindow.position.set(side * (profile.cabinW / 2 + 0.012), profile.cabinY + 0.015, -0.12);
+      car.add(sideWindow);
+      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.12), material(color, 0.4));
+      mirrorStem.position.set(side * (profile.width / 2 + 0.12), 1.13, 0.62);
+      car.add(mirrorStem);
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.22), material(color, 0.35));
+      mirror.position.set(side * (profile.width / 2 + 0.2), 1.18, 0.62);
+      car.add(mirror);
+    }
 
     // Distinct front fascia: grille, lower intake and a strong bumper.
     const grille = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.43, 0.2, 0.07), material(0x111719, 0.48));
@@ -257,6 +320,10 @@ try {
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
       if (post.position.z > 32) post.position.z -= 490;
+    }
+    for (const item of scenery) {
+      item.position.z += playerSpeed * dt;
+      if (item.position.z > 42) item.position.z -= 490;
     }
 
     for (const car of traffic) {
