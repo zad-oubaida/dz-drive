@@ -63,7 +63,7 @@ try {
   asphalt.map = roadTexture;
   asphalt.roughness = 0.96;
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
-  const roadCenterX = (z) => 4.1 * Math.sin((z + 28) * 0.008) + 1.25 * Math.sin((z - 12) * 0.018);
+  const roadCenterX = (z) => 3.6 * Math.sin((z + 28) * (Math.PI * 2 / 490)) + 1.05 * Math.sin((z - 12) * (Math.PI * 4 / 490));
   const roadPositions = [];
   const roadUvs = [];
   const roadIndices = [];
