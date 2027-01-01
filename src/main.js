@@ -509,6 +509,84 @@ try {
   player.position.set(roadCenterX(5), 0, 5);
   scene.add(player);
 
+  // Showroom preview and selected vehicle model.
+  const vehicleNames = ["Renault Symbol","Peugeot 208","Dacia Logan","Hyundai Accent","Volkswagen Golf","Peugeot 301","Renault Clio","Dacia Sandero","SUV","Compact hatchback"];
+  const vehicleColors = [0x16734c,0xc7cbd0,0x243f79,0x9b3027,0x24282a,0xe5e3d8,0x174f3a,0x9a9da0,0x596b70,0xd5a52e];
+  let selectedModelIndex = 0;
+  let garageOpen = false;
+  let previewCar = makeCar(vehicleColors[0], false, 0);
+  previewCar.position.set(0,0,0);
+  previewCar.rotation.y = -0.62;
+  scene.add(previewCar);
+  const garageElement = document.querySelector("#garage");
+  const garageName = document.querySelector("#garage-car-name");
+  const garageCount = document.querySelector("#garage-count");
+  const garageOpenButton = document.querySelector("#garage-open");
+  const garageSavedVisibility = new Map();
+  function refreshGarage() {
+    if (previewCar) scene.remove(previewCar);
+    previewCar = makeCar(vehicleColors[selectedModelIndex], false, selectedModelIndex);
+    previewCar.position.set(0,0,0);
+    previewCar.rotation.y = -0.62;
+    scene.add(previewCar);
+    garageName.textContent = vehicleNames[selectedModelIndex];
+    garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
+  }
+  function openGarage() {
+    if (garageOpen) return;
+    garageOpen = true;
+    paused = true;
+    garageSavedVisibility.clear();
+    for (const object of scene.children) {
+      garageSavedVisibility.set(object, object.visible);
+      object.visible = object === previewCar || object === sun || object.isHemisphereLight;
+    }
+    garageElement.hidden = false;
+    garageOpenButton.hidden = true;
+    camera.position.set(7.2,4.1,7.5);
+    camera.lookAt(0,0.85,0);
+    refreshGarage();
+    camera.position.set(7.2,4.1,7.5);
+    camera.lookAt(0,0.85,0);
+  }
+  function closeGarage() {
+    if (!garageOpen) return;
+    garageOpen = false;
+    for (const [object, visible] of garageSavedVisibility) object.visible = visible;
+    garageElement.hidden = true;
+    garageOpenButton.hidden = false;
+    paused = false;
+    pauseButton.textContent = "إيقاف مؤقت";
+    camera.position.set(player.position.x,6.5,12);
+    statusLabel.textContent = "تم اختيار " + vehicleNames[selectedModelIndex];
+  }
+  function applySelectedVehicle() {
+    const replacement = makeCar(vehicleColors[selectedModelIndex], true, selectedModelIndex);
+    player.clear();
+    for (const child of replacement.children) player.add(child);
+    player.userData.wheels = replacement.userData.wheels;
+    player.add(...headlamps, cabinGlow);
+    player.userData.headlamps = headlamps;
+    player.userData.cabinGlow = cabinGlow;
+  }
+  garageOpenButton.addEventListener("click", openGarage);
+  document.querySelector("#garage-close").addEventListener("click", closeGarage);
+  document.querySelector("#garage-prev").addEventListener("click", () => {
+    selectedModelIndex = (selectedModelIndex + vehicleNames.length - 1) % vehicleNames.length;
+    refreshGarage();
+  });
+  document.querySelector("#garage-next").addEventListener("click", () => {
+    selectedModelIndex = (selectedModelIndex + 1) % vehicleNames.length;
+    refreshGarage();
+  });
+  document.querySelector("#garage-start").addEventListener("click", () => {
+    applySelectedVehicle();
+    closeGarage();
+    player.position.set(roadCenterX(5),0,5);
+    player.userData.laneOffset = 0;
+    speed = 0;
+  });
+
   const traffic = [];
   const colors = [0xd8d8d0, 0x253d79, 0xb52f25, 0xd3ad35, 0x25282a, 0xeeeeea, 0x6c7778, 0x174f3a, 0x8d8f91, 0x6b3027, 0xc4c7c5, 0x273b4d];
   const algerianModels = ["Renault Symbol", "Peugeot 208", "Dacia Logan", "Hyundai Accent", "Volkswagen Golf", "Peugeot 301", "Renault Clio", "Dacia Sandero", "SUV", "Compact hatchback"];
@@ -824,6 +902,7 @@ try {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.04);
+    if (garageOpen) { renderer.render(scene, camera); return; }
     elapsed += dt;
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
