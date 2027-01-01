@@ -9,11 +9,16 @@ const overtakesLabel = document.querySelector("#overtakes");
 const boostFill = document.querySelector("#boost-fill");
 const boostValue = document.querySelector("#boost-value");
 const pauseButton = document.querySelector("#pause");
+const cameraButton = document.querySelector("#camera-toggle");
+const weatherButton = document.querySelector("#weather-toggle");
+const hornButton = document.querySelector("#horn");
 
 try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bb6c0);
   scene.fog = new THREE.Fog(0x9bb6c0, 85, 260);
+  let nightMode = false;
+  let hoodCamera = false;
 
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   camera.position.set(0, 6.5, 12);
@@ -33,6 +38,9 @@ try {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   scene.add(sun);
+  const nightAmbient = new THREE.HemisphereLight(0x253b68, 0x11151a, 0.45);
+  nightAmbient.visible = false;
+  scene.add(nightAmbient);
 
   const material = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({ color, roughness });
   const asphalt = material(0x343a3a);
@@ -432,6 +440,35 @@ try {
   let overtakes = 0;
   let boost = 100;
   let paused = false;
+  cameraButton.addEventListener("click", () => {
+    hoodCamera = !hoodCamera;
+    cameraButton.textContent = hoodCamera ? "كاميرا خلفية" : "كاميرا أمامية";
+  });
+  weatherButton.addEventListener("click", () => {
+    nightMode = !nightMode;
+    scene.background.set(nightMode ? 0x101a32 : 0x9bb6c0);
+    scene.fog.color.set(nightMode ? 0x101a32 : 0x9bb6c0);
+    sun.intensity = nightMode ? 0.28 : 2.1;
+    nightAmbient.visible = nightMode;
+    weatherButton.textContent = nightMode ? "وضع النهار" : "وضع الليل";
+  });
+  function playHorn() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) { statusLabel.textContent = "الصوت غير مدعوم في هذا المتصفح"; return; }
+    const audio = new AudioContextClass();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = "sawtooth";
+    oscillator.frequency.setValueAtTime(390, audio.currentTime);
+    oscillator.frequency.setValueAtTime(330, audio.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.0001, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.48);
+    oscillator.connect(gain); gain.connect(audio.destination);
+    oscillator.start(); oscillator.stop(audio.currentTime + 0.5);
+    oscillator.onended = () => audio.close();
+  }
+  hornButton.addEventListener("click", playHorn);
   const countedTraffic = new WeakSet();
   pauseButton.addEventListener("click", () => {
     paused = !paused;
@@ -506,12 +543,19 @@ try {
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
     const accelerating = keys.has("arrowup") || keys.has("w");
-    const braking = keys.has("arrowdown") || keys.has("s");\n    const nitroActive = (keys.has("shift") || keys.has(" ")) && boost > 0 && !braking;\n    boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
+    const braking = keys.has("arrowdown") || keys.has("s");
+    const nitroActive = (keys.has("shift") || keys.has(" ")) && boost > 0 && !braking;
+    boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    speed += (accelerating ? 38 : -12) * dt;\n    if (nitroActive) speed += 72 * dt;
+    speed += (accelerating ? 38 : -12) * dt;
+    if (nitroActive) speed += 72 * dt;
     if (braking) speed -= 55 * dt;
-    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);\n    distanceKm += (speed / 3.6) * dt / 1000;\n    distanceLabel.textContent = distanceKm.toFixed(2);\n    boostFill.style.width = `${boost}%`;\n    boostValue.textContent = `${Math.round(boost)}%`;
+    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);
+    distanceKm += (speed / 3.6) * dt / 1000;
+    distanceLabel.textContent = distanceKm.toFixed(2);
+    boostFill.style.width = `${boost}%`;
+    boostValue.textContent = `${Math.round(boost)}%`;
 
     // World +X is screen-right from the chase camera, so left input must move toward -X.
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
@@ -595,8 +639,15 @@ try {
 
     speedLabel.textContent = Math.round(speed);
     const cameraRoadX = roadCenterX(-8);
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraRoadX + player.userData.laneOffset * 0.35, 3, dt);
-    camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
+    if (hoodCamera) {
+      camera.position.set(player.position.x, 2.15, player.position.z + 0.25);
+      camera.lookAt(player.position.x, 1.65, player.position.z - 22);
+    } else {
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraRoadX + player.userData.laneOffset * 0.35, 3, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, 6.5, 3, dt);
+      camera.position.z = 12;
+      camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
+    }
     renderer.render(scene, camera);
   }
 
