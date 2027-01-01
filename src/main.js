@@ -293,6 +293,26 @@ try {
   });
   addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
   addEventListener("blur", () => keys.clear());
+  // Pointer controls share the same input state as the keyboard.
+  const touchButtons = document.querySelectorAll(".control-btn[data-key]");
+  for (const button of touchButtons) {
+    const key = button.dataset.key;
+    const release = () => {
+      keys.delete(key);
+      button.classList.remove("is-pressed");
+    };
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      keys.add(key);
+      button.classList.add("is-pressed");
+      button.setPointerCapture?.(event.pointerId);
+    });
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+  }
+
 
   let speed = 0;
   let elapsed = 0;
