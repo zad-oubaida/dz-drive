@@ -463,6 +463,7 @@ try {
   landmark.position.set(0,8,-132); freeWorld.add(landmark);
   let freeRoam = false;
   let heading = 0;
+  let lateralVelocity = 0;
   const freeWorldButton = document.querySelector("#free-roam");
   function setFreeRoam(enabled) {
     freeRoam = enabled;
@@ -477,9 +478,62 @@ try {
     freeWorld.visible = enabled;
     player.position.set(0,0,5);
     player.userData.laneOffset=0;
-    heading=0; player.rotation.y=0; speed=0;
+    heading=0; lateralVelocity=0; player.rotation.y=0; speed=0;
     freeWorldButton.textContent = enabled ? "وضع الطريق السريع" : "استكشاف العالم";
     statusLabel.textContent = enabled ? "استكشاف حر — الساحل الجزائري" : "الطريق السريع الجزائري";
+  }
+
+  // Expanded connected terrain: mountain road to the west and an arid plateau to the east.
+  const mountainMat = material(0x53684d, 1);
+  const sandMat = material(0xb89a68, 1);
+  const rockMat = material(0x77766d, 1);
+  const mountainZone = new THREE.Group();
+  const desertZone = new THREE.Group();
+  freeWorld.add(mountainZone, desertZone);
+  for (let i=0;i<12;i++) {
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(17+(i%4)*5, 22+(i%5)*6, 7), i%3===0?rockMat:mountainMat);
+    peak.position.set(-125-(i%3)*18, 5, -155+(i%4)*42);
+    peak.rotation.z=(i%2?1:-1)*0.12;
+    mountainZone.add(peak);
+  }
+  const plateau = new THREE.Mesh(new THREE.PlaneGeometry(115,205),sandMat);
+  plateau.rotation.x=-Math.PI/2; plateau.position.set(120,-0.1,-55); desertZone.add(plateau);
+  // A winding asphalt connector joins the coastal town to the mountain and plateau districts.
+  function addWindingRoad(points,width=10) {
+    const positions=[], indices=[];
+    for(let i=0;i<points.length;i++) {
+      const p=points[i], prev=points[Math.max(0,i-1)], next=points[Math.min(points.length-1,i+1)];
+      const dx=next[0]-prev[0], dz=next[1]-prev[1], len=Math.hypot(dx,dz)||1;
+      const nx=-dz/len, nz=dx/len;
+      positions.push(p[0]+nx*width/2,0.04,p[1]+nz*width/2,p[0]-nx*width/2,0.04,p[1]-nz*width/2);
+      if(i>0){const a=(i-1)*2,b=a+1,c=i*2,d=c+1;indices.push(a,b,c,b,d,c);}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,worldRoadMat);mesh.receiveShadow=true;freeWorld.add(mesh);
+    for(let i=0;i<points.length-1;i+=2){
+      const p=points[i],q=points[i+1];
+      const dash=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.025,Math.hypot(q[0]-p[0],q[1]-p[1])*0.55),lanePaint);
+      dash.position.set((p[0]+q[0])/2,0.07,(p[1]+q[1])/2);
+      dash.rotation.y=-Math.atan2(q[0]-p[0],q[1]-p[1]);freeWorld.add(dash);
+    }
+  }
+  addWindingRoad([[45,-38],[62,-55],[75,-78],[92,-92],[108,-118],[126,-138],[145,-158],[160,-178]],11);
+  addWindingRoad([[-48,-58],[-66,-76],[-82,-92],[-92,-115],[-112,-130],[-130,-151],[-145,-174]],10);
+  // Landmark clusters distinguish the new districts.
+  for(let i=0;i<16;i++){
+    const x=78+(i%4)*15, z=-12-Math.floor(i/4)*28;
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(2.2+(i%3)),rockMat);
+    rock.position.set(x,1.4,z);rock.scale.y=0.7;desertZone.add(rock);
+  }
+  for(let i=0;i<8;i++){
+    const tree=new THREE.Group();
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.34,3.6,7),material(0x77543a));
+    trunk.position.y=1.8;tree.add(trunk);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(2.2,9,7),material(0x426b42));
+    crown.position.y=4.0;tree.add(crown);
+    tree.position.set(-105+(i%3)*12,0,-25-Math.floor(i/3)*38);mountainZone.add(tree);
   }
   freeWorld.visible=false;
   freeWorldButton.addEventListener("click",()=>setFreeRoam(!freeRoam));
@@ -640,14 +694,24 @@ try {
     // World +X is screen-right from the chase camera, so left input must move toward -X.
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
     if (freeRoam) {
-      heading += steering * (0.75 + speed / 190) * dt;
+      const forwardSpeed = speed / 3.6;
+      const turnAuthority = THREE.MathUtils.clamp(forwardSpeed / 8, 0.18, 1.45);
+      heading += steering * (0.42 + turnAuthority * 0.72) * dt;
+      const driftInput = braking && Math.abs(steering) > 0.12;
+      const lateralTarget = steering * forwardSpeed * (driftInput ? 0.62 : 0.2);
+      lateralVelocity = THREE.MathUtils.damp(lateralVelocity, lateralTarget, driftInput ? 1.05 : 5.8, dt);
+      if (driftInput) lateralVelocity += steering * forwardSpeed * 0.34 * dt;
+      const forwardX = Math.sin(heading) * forwardSpeed;
+      const forwardZ = -Math.cos(heading) * forwardSpeed;
+      const sideX = Math.cos(heading) * lateralVelocity;
+      const sideZ = Math.sin(heading) * lateralVelocity;
+      player.position.x += (forwardX + sideX) * dt;
+      player.position.z += (forwardZ + sideZ) * dt;
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -160, 175);
+      player.position.z = THREE.MathUtils.clamp(player.position.z, -195, 55);
       player.rotation.y = heading;
-      const drive = accelerating ? 1 : braking ? -0.65 : 0;
-      player.position.x += Math.sin(heading) * (speed / 3.6) * dt * drive;
-      player.position.z -= Math.cos(heading) * (speed / 3.6) * dt * drive;
-      player.position.x = THREE.MathUtils.clamp(player.position.x, -95, 95);
-      player.position.z = THREE.MathUtils.clamp(player.position.z, -145, 45);
-      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.035, 5, dt);
+      const slipAngle = Math.atan2(lateralVelocity, Math.max(2, forwardSpeed));
+      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.025 - slipAngle * 0.13, 4.5, dt);
     } else {
       player.userData.laneOffset = THREE.MathUtils.clamp(
         player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
