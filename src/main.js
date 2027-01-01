@@ -76,7 +76,7 @@ try {
     roadUvs.push(0, v, 1, v);
     if (roadRow > 0) {
       const a = (roadRow - 1) * 2, b = a + 1, c = roadRow * 2, d = c + 1;
-      roadIndices.push(a, c, b, b, c, d);
+      roadIndices.push(a, b, c, b, d, c);
     }
   }
   const roadGeometry = new THREE.BufferGeometry();
@@ -93,6 +93,7 @@ try {
     for (const x of [-2.8, 2.8]) {
       const mark = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 6.5), lanePaint);
       mark.position.set(x, 0.02, z);
+      mark.userData.roadOffset = x;
       scene.add(mark);
       laneMarks.push(mark);
     }
@@ -509,7 +510,7 @@ try {
     for (const mark of laneMarks) {
       mark.position.z += playerSpeed * dt;
       if (mark.position.z > 32) mark.position.z -= 490;
-      mark.position.x = roadCenterX(mark.position.z) + (mark.position.x < 0 ? -2.8 : 2.8);
+      mark.position.x = roadCenterX(mark.position.z) + mark.userData.roadOffset;
     }
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
