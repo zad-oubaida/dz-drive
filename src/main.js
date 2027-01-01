@@ -312,6 +312,17 @@ try {
     cabin.castShadow = true;
     car.add(cabin);
 
+    // Windscreen panels, rubber seals and a subtle dashboard silhouette.
+    const windshieldMat = new THREE.MeshStandardMaterial({color:0x29434b,roughness:0.22,metalness:0.08});
+    const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW*0.86,profile.cabinH*0.72),windshieldMat);
+    frontGlass.position.set(0,profile.cabinY, -0.12+profile.cabinL/2+0.018);
+    frontGlass.rotation.x=-0.12;car.add(frontGlass);
+    const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW*0.82,profile.cabinH*0.68),windshieldMat);
+    rearGlass.position.set(0,profile.cabinY,-0.12-profile.cabinL/2-0.018);
+    rearGlass.rotation.y=Math.PI;rearGlass.rotation.x=0.12;car.add(rearGlass);
+    const dashboard = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.82,0.12,0.32),material(0x171d1f,0.7));
+    dashboard.position.set(0,1.12,0.52);car.add(dashboard);
+
     // Side window strips and mirrors make each silhouette read more clearly.
     for (const side of [-1, 1]) {
       const sideWindow = new THREE.Mesh(new THREE.BoxGeometry(0.045, profile.cabinH * 0.72, profile.cabinL * 0.82), glass);
@@ -339,6 +350,15 @@ try {
     const wheelX = profile.width * 0.51;
     const wheelZ = profile.length * 0.32;
     car.userData.wheels = [];
+    // Wheel-arch lips add definition around each tyre.
+    for (const x of [-wheelX, wheelX]) {
+      for (const z of [-wheelZ, wheelZ]) {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.43,0.055,7,18,Math.PI),material(0x202729,0.48));
+        arch.rotation.y=Math.PI/2;
+        arch.position.set(x*0.94,0.49,z);
+        car.add(arch);
+      }
+    }
     for (const x of [-wheelX, wheelX]) {
       for (const z of [-wheelZ, wheelZ]) {
         const wheel = new THREE.Group();
