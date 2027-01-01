@@ -1,0 +1,24 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const root=document.querySelector("#game"),speedLabel=document.querySelector("#speed"),statusLabel=document.querySelector("#status"),errorLabel=document.querySelector("#error");
+try{
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb6c0);scene.fog=new THREE.Fog(0x9bb6c0,75,230);
+ const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);camera.position.set(0,6.5,12);
+ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.prepend(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xe4f3ff,0x59634b,2));const sun=new THREE.DirectionalLight(0xfff0d2,2.2);sun.position.set(-18,28,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+ const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r}),asphalt=mat(0x343a3a),lineMat=mat(0xe8e4d5),grass=mat(0x687c52);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+ const road=new THREE.Mesh(new THREE.PlaneGeometry(15,420),asphalt);road.rotation.x=-Math.PI/2;road.position.z=-150;road.receiveShadow=true;scene.add(road);
+ const laneMarks=[];for(let z=45;z>-360;z-=13)for(const x of[-2.5,2.5]){const m=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,6),lineMat);m.position.set(x,.02,z);scene.add(m);laneMarks.push(m)}
+ for(const x of[-7.35,7.35]){const e=new THREE.Mesh(new THREE.BoxGeometry(.22,.04,420),lineMat);e.position.set(x,.02,-150);scene.add(e)}
+ function makeCar(color){const car=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(1.75,.62,3.6),mat(color,.38));body.position.y=.72;body.castShadow=true;car.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.42,.68,1.75),mat(0x263b40,.3));cabin.position.set(0,1.32,-.12);cabin.castShadow=true;car.add(cabin);for(const x of[-.94,.94])for(const z of[-1.15,1.15]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),mat(0x151718));w.rotation.z=Math.PI/2;w.position.set(x,.43,z);car.add(w)}return car}
+ const player=makeCar(0x16734c);player.position.set(0,0,5);scene.add(player);
+ const traffic=[],colors=[0xd8d8d0,0x253d79,0xb52f25,0xd3ad35,0x25282a,0xeeeeea];for(let i=0;i<9;i++){const car=makeCar(colors[i%colors.length]);car.position.set([-5,0,5][i%3],0,-28-i*34);car.userData.baseX=car.position.x;car.userData.phase=i*1.7;car.userData.speed=.65+(i%4)*.12;scene.add(car);traffic.push(car)}
+ const keys=new Set();addEventListener("keydown",e=>{keys.add(e.key.toLowerCase());if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+ let speed=0,elapsed=0;document.querySelector("#reset").addEventListener("click",()=>{player.position.x=0;player.rotation.z=0;speed=0;statusLabel.textContent="جاهز للانطلاق"});
+ const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;const accel=keys.has("arrowup")||keys.has("w"),brake=keys.has("arrowdown")||keys.has("s"),left=keys.has("arrowleft")||keys.has("a"),right=keys.has("arrowright")||keys.has("d");speed+=(accel?34:-13)*dt;if(brake)speed-=48*dt;speed=THREE.MathUtils.clamp(speed,0,180);const steer=(left?1:0)-(right?1:0);player.position.x=THREE.MathUtils.clamp(player.position.x+steer*(4+speed*.035)*dt,-5.5,5.5);player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-steer*.09,7,dt);const ws=speed/3.6;
+ for(const m of laneMarks){m.position.z+=ws*dt;if(m.position.z>28)m.position.z-=403}
+ for(const car of traffic){car.position.z+=(ws-car.userData.speed*8)*dt;car.position.x=car.userData.baseX+Math.sin(elapsed*.42+car.userData.phase)*.48;if(car.position.z>18)car.position.z=-280-Math.random()*80;if(Math.abs(car.position.z-player.position.z)<2.7&&Math.abs(car.position.x-player.position.x)<1.65){speed=Math.max(0,speed-38*dt);statusLabel.textContent="انتبه! اقتربت من سيارة"}}
+ if(speed<1)statusLabel.textContent="جاهز للانطلاق";else if(speed>120)statusLabel.textContent="قد بسرعة آمنة";else statusLabel.textContent="الطريق السريع الجزائري";speedLabel.textContent=Math.round(speed);camera.position.x=THREE.MathUtils.damp(camera.position.x,player.position.x*.35,3,dt);camera.lookAt(player.position.x*.2,.8,-8);renderer.render(scene,camera)}
+ requestAnimationFrame(animate);addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+}catch(err){errorLabel.textContent="تعذر تشغيل اللعبة: "+err.message;console.error(err)}
