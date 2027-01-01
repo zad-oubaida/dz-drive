@@ -226,24 +226,28 @@ try {
 
     const wheelX = profile.width * 0.51;
     const wheelZ = profile.length * 0.32;
+    car.userData.wheels = [];
     for (const x of [-wheelX, wheelX]) {
       for (const z of [-wheelZ, wheelZ]) {
+        const wheel = new THREE.Group();
+        wheel.position.set(x, 0.43, z);
         const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 20), dark);
         tire.rotation.z = Math.PI / 2;
-        tire.position.set(x, 0.43, z);
         tire.castShadow = true;
-        car.add(tire);
+        wheel.add(tire);
         const rim = new THREE.Mesh(
           new THREE.CylinderGeometry(0.205, 0.205, 0.252, 16),
           new THREE.MeshStandardMaterial({ color: 0xaeb6b8, metalness: 0.82, roughness: 0.25 })
         );
         rim.rotation.z = Math.PI / 2;
-        rim.position.set(x * 1.012, 0.43, z);
-        car.add(rim);
+        rim.position.x = x * 0.012;
+        wheel.add(rim);
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.258, 12), material(0x343b3d, 0.35));
         hub.rotation.z = Math.PI / 2;
-        hub.position.set(x * 1.02, 0.43, z);
-        car.add(hub);
+        hub.position.x = x * 0.02;
+        wheel.add(hub);
+        car.add(wheel);
+        car.userData.wheels.push({ mesh: wheel, front: z > 0 });
       }
     }
 
@@ -372,6 +376,8 @@ try {
     }
   }
 
+  const playerSpeedSafe = (kmh) => kmh / 3.6 / 0.37;
+
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
@@ -391,6 +397,10 @@ try {
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
     player.position.x = THREE.MathUtils.clamp(player.position.x + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4);
     player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
+    for (const wheel of player.userData.wheels) {
+      wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
+      wheel.mesh.rotation.y = wheel.front ? -steering * 0.24 : 0;
+    }
     const playerSpeed = speed / 3.6;
 
     for (const mark of laneMarks) {
