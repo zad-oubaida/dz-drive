@@ -536,3 +536,26 @@ body.night-mode canvas {
   #game canvas { box-shadow: none; }
   .topbar, .bottom-bar { display: none; }
 }
+
+
+/* DZ DRIVE premium vehicle showroom */
+.garage-open{position:fixed;z-index:110;top:104px;right:22px;border:1px solid rgba(226,190,105,.55);border-radius:999px;padding:12px 20px;background:rgba(7,22,19,.88);color:#f4dfad;font-weight:800;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 8px 28px #0005}
+.garage[hidden]{display:none}
+.garage{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 42%,rgba(20,77,58,.62),rgba(3,10,12,.96) 72%);backdrop-filter:blur(15px);direction:rtl}
+.garage-panel{width:min(1120px,100%);min-height:min(690px,calc(100vh - 44px));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(221,190,121,.32);border-radius:26px;background:linear-gradient(145deg,rgba(14,31,29,.97),rgba(4,12,15,.98));box-shadow:0 28px 100px #0009}
+.garage-header,.garage-footer{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 30px}
+.garage-header{border-bottom:1px solid #d7b86b2b}
+.garage-kicker{font-size:11px;letter-spacing:3px;color:#d7b86b;font-weight:800}
+.garage-header h1{margin:7px 0 3px;color:#f4f0e5;font-size:clamp(25px,4vw,40px)}
+.garage-header p,.garage-footer span{margin:0;color:#a7b5ae;font-size:13px}
+.garage-header>button,.garage-controls button{width:44px;height:44px;border:1px solid #d7b86b66;border-radius:50%;background:#ffffff0b;color:#f5e7c4;font-size:22px;cursor:pointer}
+.garage-stage{position:relative;flex:1;min-height:350px;display:flex;align-items:flex-end;justify-content:space-between;padding:30px;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#41726144,transparent 47%),linear-gradient(180deg,#122a2a55,#07111122)}
+.garage-glow{position:absolute;left:12%;right:12%;bottom:13%;height:1px;background:linear-gradient(90deg,transparent,#d8c28b99,transparent);box-shadow:0 0 38px 12px #c4a65b20}
+.garage-stage-copy,.garage-controls{position:relative;z-index:2;display:flex;flex-direction:column;gap:7px}
+.garage-stage-copy span,.garage-stage-copy small{color:#aabbb2;font-size:12px}
+.garage-stage-copy strong{color:#fff;font-size:clamp(20px,3vw,30px)}
+.garage-controls{flex-direction:row;align-items:center;gap:15px;color:#e8d6a7;font-weight:700}
+.garage-controls button{font-size:34px;line-height:1}
+.garage-footer{border-top:1px solid #d7b86b2b}
+#garage-start{border:0;border-radius:999px;padding:14px 24px;background:linear-gradient(110deg,#d8bd78,#9c7a39);color:#101a16;font-weight:900;cursor:pointer;box-shadow:0 8px 25px #b79a4b30}
+@media(max-width:650px){.garage{padding:10px}.garage-panel{min-height:calc(100vh - 20px);border-radius:18px}.garage-header,.garage-footer{padding:18px;align-items:flex-start;flex-direction:column}.garage-stage{min-height:330px;padding:18px}.garage-footer{gap:12px}#garage-start{width:100%}.garage-open{top:88px;right:10px;padding:10px 14px}}
