@@ -387,7 +387,8 @@ try {
     if (braking) speed -= 55 * dt;
     speed = THREE.MathUtils.clamp(speed, 0, 190);
 
-    const steering = (left ? 1 : 0) - (right ? 1 : 0);
+    // World +X is screen-right from the chase camera, so left input must move toward -X.
+    const steering = (right ? 1 : 0) - (left ? 1 : 0);
     player.position.x = THREE.MathUtils.clamp(player.position.x + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4);
     player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
     const playerSpeed = speed / 3.6;
