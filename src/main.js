@@ -75,21 +75,46 @@ try {
   }
 
   const lanes = [-5.4, 0, 5.4];
-  function makeCar(color, isPlayer = false) {
+  function makeCar(color, isPlayer = false, modelIndex = 0) {
     const car = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 3.8), material(color, 0.38));
-    body.position.y = 0.72;
+    const profiles = [
+      { name: "Renault Symbol", width: 1.9, length: 3.9, cabinW: 1.48, cabinH: 0.67, cabinL: 1.85, cabinY: 1.34, hoodL: 1.12 },
+      { name: "Peugeot 208", width: 1.84, length: 3.65, cabinW: 1.48, cabinH: 0.69, cabinL: 1.72, cabinY: 1.34, hoodL: 0.9 },
+      { name: "Dacia Logan", width: 1.92, length: 4.05, cabinW: 1.5, cabinH: 0.69, cabinL: 1.9, cabinY: 1.34, hoodL: 1.2 },
+      { name: "Hyundai Accent", width: 1.88, length: 3.95, cabinW: 1.48, cabinH: 0.68, cabinL: 1.86, cabinY: 1.34, hoodL: 1.12 },
+      { name: "Volkswagen Golf", width: 1.88, length: 3.7, cabinW: 1.52, cabinH: 0.76, cabinL: 2.05, cabinY: 1.39, hoodL: 0.88 },
+      { name: "Peugeot 301", width: 1.92, length: 4.08, cabinW: 1.48, cabinH: 0.67, cabinL: 1.86, cabinY: 1.34, hoodL: 1.18 },
+      { name: "Renault Clio", width: 1.84, length: 3.62, cabinW: 1.5, cabinH: 0.72, cabinL: 1.95, cabinY: 1.37, hoodL: 0.82 },
+      { name: "Dacia Sandero", width: 1.9, length: 3.8, cabinW: 1.52, cabinH: 0.77, cabinL: 2.05, cabinY: 1.4, hoodL: 0.88 },
+      { name: "SUV", width: 2.02, length: 4.05, cabinW: 1.62, cabinH: 0.88, cabinL: 2.12, cabinY: 1.48, hoodL: 1.0 },
+      { name: "Compact hatchback", width: 1.82, length: 3.55, cabinW: 1.48, cabinH: 0.76, cabinL: 2.08, cabinY: 1.39, hoodL: 0.76 }
+    ];
+    const profile = profiles[modelIndex % profiles.length];
+    car.userData.modelName = profile.name;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(profile.width, 0.64, profile.length), material(color, 0.34));
+    body.position.y = 0.74;
     body.castShadow = true;
     car.add(body);
 
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.2, 1.05), material(color, 0.36));
-    hood.position.set(0, 1.02, 1.12);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.2, profile.hoodL), material(color, 0.32));
+    hood.position.set(0, 1.05, profile.length * 0.34);
     car.add(hood);
 
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.68, 1.9), glass);
-    cabin.position.set(0, 1.34, -0.12);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW, profile.cabinH, profile.cabinL), glass);
+    cabin.position.set(0, profile.cabinY, -0.12);
     cabin.castShadow = true;
     car.add(cabin);
+
+    // Distinct front fascia: grille, lower intake and a strong bumper.
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.43, 0.2, 0.07), material(0x111719, 0.48));
+    grille.position.set(0, 0.72, profile.length / 2 + 0.025);
+    car.add(grille);
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.2, 0.16), material(0x202728, 0.5));
+    bumper.position.set(0, 0.48, profile.length / 2 + 0.04);
+    car.add(bumper);
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.18, 0.14), material(0x202728, 0.5));
+    rearBumper.position.set(0, 0.48, -profile.length / 2 - 0.03);
+    car.add(rearBumper);
 
     for (const x of [-0.98, 0.98]) {
       for (const z of [-1.2, 1.2]) {
@@ -104,24 +129,30 @@ try {
       color: isPlayer ? 0xfff0b0 : 0xffe4b0,
       emissive: isPlayer ? 0x332000 : 0x211000
     });
-    for (const x of [-0.62, 0.62]) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), lampMaterial);
-      lamp.position.set(x, 0.82, 1.93);
+    for (const x of [-profile.width * 0.34, profile.width * 0.34]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.17, 0.07), lampMaterial);
+      lamp.position.set(x, 0.88, profile.length / 2 + 0.045);
       car.add(lamp);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.17, 0.06), material(0x9d1f1b, 0.4));
+      tail.position.set(x, 0.84, -profile.length / 2 - 0.04);
+      car.add(tail);
     }
     return car;
   }
 
-  const player = makeCar(0x16734c, true);
+  const player = makeCar(0x16734c, true, 0);
   player.position.set(0, 0, 5);
   scene.add(player);
 
   const traffic = [];
-  const colors = [0xd8d8d0, 0x253d79, 0xb52f25, 0xd3ad35, 0x25282a, 0xeeeeea, 0x6c7778];
-  for (let i = 0; i < 12; i++) {
+  const colors = [0xd8d8d0, 0x253d79, 0xb52f25, 0xd3ad35, 0x25282a, 0xeeeeea, 0x6c7778, 0x174f3a, 0x8d8f91, 0x6b3027, 0xc4c7c5, 0x273b4d];
+  const algerianModels = ["Renault Symbol", "Peugeot 208", "Dacia Logan", "Hyundai Accent", "Volkswagen Golf", "Peugeot 301", "Renault Clio", "Dacia Sandero", "SUV", "Compact hatchback"];
+  for (let i = 0; i < 24; i++) {
     const lane = i % 3;
-    const car = makeCar(colors[i % colors.length]);
-    car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 48 - (i % 3) * 13);
+    const modelIndex = i % algerianModels.length;
+    const car = makeCar(colors[i % colors.length], false, modelIndex);
+    car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 38 - (i % 3) * 13);
+    car.userData.displayName = algerianModels[modelIndex];
     car.userData.lane = lane;
     car.userData.targetLane = lane;
     car.userData.cruiseSpeed = 17 + (i % 5) * 2.2;
@@ -155,7 +186,7 @@ try {
       car.userData.targetLane = lane;
       car.userData.speed = car.userData.cruiseSpeed;
       car.userData.changeCooldown = 1.5 + (i % 4);
-      car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 48 - (i % 3) * 13);
+      car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 38 - (i % 3) * 13);
     }
     statusLabel.textContent = "جاهز للانطلاق";
   });
