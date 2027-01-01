@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101b19">
+  <meta name="description" content="DZ Drive - تجربة قيادة على الطريق السريع الجزائري.">
+  <title>DZ DRIVE | قيادة جزائرية</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main id="game">
+    <div class="topbar">
+      <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
+      <div class="speed-box"><strong id="speed">0</strong><span>KM/H</span></div>
+    </div>
+    <div class="hint">استعمل الأسهم أو WASD للقيادة</div>
+    <div class="bottom-bar"><span id="status">جاهز للانطلاق</span><button id="reset" type="button">إعادة التشغيل</button></div>
+    <div id="error" role="alert"></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
