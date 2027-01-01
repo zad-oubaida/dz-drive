@@ -1,5 +1,5 @@
-import { createRoad, updateRoad, getLanePositions } from './road.js';
-import { createCar, updateCar, resetCar, checkCollision, drawCar, CAR_MODELS, getCarSpecs } from './car.js';
+import { createRoad, updateRoad, getLanePositions, setRoadCurve, populateRoadFeatures, drawRoad as drawEnhancedRoad } from './road.js';
+import { createCar, updateCar, resetCar, checkCollision, drawCar, CAR_MODELS, getCarSpecs, shakeDamage } from './car.js';
 import { updateSpeed, updateStatus, updateScore, updateHighScore } from './ui.js';
 
 // Initialize game state
@@ -31,10 +31,31 @@ const state = {
   isNightMode: false,
   hornActive: false,
 
-  // Performance tracking
-  lapTime: 0,
-  bestLap: 0,
-  sectorTimes: [0, 0, 0]
+  // Suspension system - smooth driver experience
+  suspension: {
+    yOffset: 0,
+    velocity: 0,
+    acceleration: 0,
+    stiffness: 15000,
+    damping: 2000,
+    gravity: 9.8,
+    targetY: 0,
+    currentY: 0,
+    speedY: 0
+  },
+
+  // Road features state
+  featureCount: 0,
+  bumpWarning: false,
+  potholeWarning: false,
+
+  // Active features tracking
+  activeBumps: [],
+  activePotholes: [],
+
+  // Suspension compression from road features
+  suspensionCompression: 0,
+  lastRoadY: 0
 };
 
 // DOM elements
@@ -70,6 +91,21 @@ window.addEventListener('resize', () => {
   canvas.height = gameDiv.clientHeight - 100;
   road = createRoad(canvas.width, canvas.height);
   car = resetCar(state.carModel, canvas.width, canvas.height);
+  state.suspension = {
+    yOffset: 0,
+    velocity: 0,
+    acceleration: 0,
+    stiffness: 15000,
+    damping: 2000,
+    gravity: 9.8,
+    targetY: 0,
+    currentY: 0,
+    speedY: 0
+  };
+  state.activeBumps = [];
+  state.activePotholes = [];
+  state.suspensionCompression = 0;
+  state.lastRoadY = 0;
   scoreEl.style.right = '20px';
 });
 
@@ -121,14 +157,14 @@ document.addEventListener('keyup', (e) => {
 function createTrafficCars(count, road) {
   const cars = [];
   for (let i = 0; i < count; i++) {
-    const laneIndex = Math.floor(Math.random() * 3);
+    const laneIndex = Math.floor(Math.random() * 4);
     const laneX = getLanePositions(canvas.width)[laneIndex];
     cars.push({
       x: laneX,
       y: i * 200 - canvas.height,
       width: 50,
       height: 80,
-      color: ['#e74c3c', '#3498db', '#2ecc71'][laneIndex],
+      color: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f'][laneIndex],
       speed: 2 + Math.random() * 2,
     });
   }
@@ -173,12 +209,17 @@ function gameLoop(timestamp) {
   const deltaTime = timestamp - lastTime;
   lastTime = timestamp;
 
+  // Populate road features periodically
+  if (state.featureCount % 100 === 0) {
+    populateRoadFeatures(road, 0.02, 0.01, 0.4);
+  }
+  state.featureCount++;
+
   // Update boost/nitro state
   if (keys.Shift) {
-    state.boostLevel = Math.max(0, state.boostLevel - 2); // Consume nitro
+    state.boostLevel = Math.max(0, state.boostLevel - 2);
     state.boostActive = state.boostLevel > 0;
   } else {
-    // Regenerate nitro slowly
     if (state.boostLevel < 100) {
       state.boostLevel = Math.min(100, state.boostLevel + 1);
     }
@@ -195,11 +236,11 @@ function gameLoop(timestamp) {
   // Gear shifting logic
   if (keys.ArrowUp && state.currentRPM > state.maxRPM * 0.85 && car.gear < 6) {
     car.gear += 1;
-    state.currentRPM = 1000; // Reset RPM after shift up
+    state.currentRPM = 1000;
   }
   if (keys.ArrowDown && car.currentRPM < 2000 && car.gear > 1) {
     car.gear -= 1;
-    state.currentRPM = 5000; // Reset RPM after shift down
+    state.currentRPM = 5000;
   }
 
   // Update speed display
@@ -223,8 +264,71 @@ function gameLoop(timestamp) {
     }
   }
 
-  // Update road
+  // Update road with bumps, potholes, and curves
   road = updateRoad(road, deltaTime, canvas.width);
+
+  // Handle suspension compression from road features
+  // Check for bumps/potholes under the car
+  const carLaneIndex = Math.round((car.x - getLanePositions(canvas.width)[0]) / (canvas.width / 4));
+  carLaneIndex = Math.max(0, Math.min(3, carLaneIndex));
+  const carLaneX = getLanePositions(canvas.width)[carLaneIndex];
+
+  // Check bumps in car's lane
+  for (const bump of road.bumps) {
+    if (
+      Math.abs(bump.x - carLaneX) < canvas.width / 4 &&
+      bump.y > canvas.height - 200 &&
+      bump.y < canvas.height - 50
+    ) {
+      // Calculate suspension compression
+      const impactSeverity = bump.severity;
+      state.suspensionCompression = Math.max(0, state.suspensionCompression + impactSeverity * 0.1);
+      state.activeBumps.push({
+        x: bump.x,
+        severity: bump.severity,
+        timestamp: timestamp
+      });
+
+      // Limit active bumps array
+      if (state.activeBumps.length > 5) {
+        state.activeBumps.shift();
+      }
+
+      // Visual warning
+      state.bumpWarning = true;
+      setTimeout(() => { state.bumpWarning = false; }, 200);
+    }
+  }
+
+  // Check potholes in car's lane
+  for (const pothole of road.potholes) {
+    if (
+      Math.abs(pothole.x - carLaneX) < canvas.width / 4 &&
+      pothole.y > canvas.height - 200 &&
+      pothole.y < canvas.height - 50
+    ) {
+      // Calculate suspension compression
+      const impactSeverity = pothole.severity;
+      state.suspensionCompression = Math.max(0, state.suspensionCompression + impactSeverity * 0.15);
+      state.activePotholes.push({
+        x: pothole.x,
+        severity: pothole.severity,
+        timestamp: timestamp
+      });
+
+      // Limit active potholes array
+      if (state.activePotholes.length > 5) {
+        state.activePotholes.shift();
+      }
+
+      // Visual warning
+      state.potholeWarning = true;
+      setTimeout(() => { state.potholeWarning = false; }, 300);
+    }
+  }
+
+  // Update road features count
+  state.featureCount = road.bumps.length + road.potholes.length;
 
   // Update traffic cars
   trafficCars = trafficCars.map(tc => ({
@@ -233,7 +337,7 @@ function gameLoop(timestamp) {
   }));
 
   // Spawn new traffic cars
-  if (trafficCars.length < 5 && Math.random() < 0.02) {
+  if (trafficCars.length < 6 && Math.random() < 0.02) {
     trafficCars = [...trafficCars, ...createTrafficCars(1, road)];
   }
 
@@ -271,15 +375,15 @@ function gameLoop(timestamp) {
     return p.life > 0;
   });
 
-  // Draw road
-  drawRoad(ctx, road, canvas.width);
+  // Draw road with enhanced features
+  drawEnhancedRoad(ctx, road, canvas.width);
 
   // Draw everything else
   drawGame();
 
   // Update score
   state.score += deltaTime / 1000;
-  updateStatus(`السرعة: ${state.speed} KM/H | مستوى: ${state.level} | سرعة المحرك: ${state.currentRPM} RPM`);
+  updateStatus(`السرعة: ${state.speed} KM/H | مستوى: ${state.level} | Features: ${state.featureCount}`);
   scoreEl.textContent = `النقاط: ${Math.floor(state.score)}`;
 
   // Continue game loop
@@ -293,7 +397,7 @@ function drawGame() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Draw road
-  drawRoad(ctx, road, canvas.width);
+  drawEnhancedRoad(ctx, road, canvas.width);
 
   // Draw traffic cars
   for (const tc of trafficCars) {
@@ -344,6 +448,11 @@ function startGame() {
   road = createRoad(canvas.width, canvas.height);
   trafficCars = createTrafficCars(3, road);
   particles = [];
+  state.featureCount = 0;
+  state.activeBumps = [];
+  state.activePotholes = [];
+  state.suspensionCompression = 0;
+  state.lastRoadY = 0;
   updateSpeed(0);
   updateStatus('جاهز للانطلاق');
   errorEl.textContent = '';
@@ -423,7 +532,7 @@ style.textContent `
     background: linear-gradient(135deg, #1a0a2e 0%, #0d0c1a 100%);
     padding: 15px 20px;
     border-top: 2px solid #3e0e45;
-    border-radius: 0 0 8px 8px;
+    border-radius: 0 0 8px 8x;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -518,7 +627,6 @@ style.textContent `
     background: #e67e22;
   }
 
-  /* Buttons in boost panel */
   .boost-panel button {
     background: #3e0e45;
     color: white;
