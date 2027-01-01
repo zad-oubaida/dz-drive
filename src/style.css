@@ -226,3 +226,17 @@ body {
   .control-btn { min-width: 54px; min-height: 54px; border-radius: 16px; }
   .accelerate-btn, .brake-btn { min-width: 70px; }
 }
+
+
+/* Expanded driving HUD and nitro system */
+.hud-stats { display:flex; align-items:center; gap:8px; }
+.stat-box { display:flex; flex-direction:column; align-items:center; min-width:64px; padding:7px 11px; border:1px solid rgba(226,190,105,.3); border-radius:14px; background:rgba(8,24,21,.82); }
+.stat-box strong { color:#f1d58a; font-size:1.05rem; font-variant-numeric:tabular-nums; }
+.stat-box span { color:#aab7b0; font-size:.65rem; }
+.boost-panel { position:relative; z-index:5; display:flex; align-items:center; gap:10px; width:min(520px,calc(100% - 28px)); margin:8px auto; padding:8px 12px; color:#f4e4b7; background:rgba(8,24,21,.82); border:1px solid rgba(226,190,105,.35); border-radius:14px; }
+.boost-track { flex:1; height:9px; overflow:hidden; background:#273b34; border-radius:20px; }
+#boost-fill { width:100%; height:100%; background:linear-gradient(90deg,#0e9b70,#e6c56d); transition:width .12s linear; }
+#boost-value { min-width:38px; font-variant-numeric:tabular-nums; }
+#pause { border:1px solid #b99a55; border-radius:9px; padding:6px 10px; color:#f8e9c1; background:#173d31; cursor:pointer; }
+.nitro-btn { min-width:76px; color:#fff1b7; border-color:#e8b94f; background:rgba(117,70,12,.88); }
+@media(max-width:700px) { .topbar { padding:10px; } .hud-stats { gap:5px; } .speed-box { padding:7px 9px; } .stat-box { min-width:52px; padding:6px; } .boost-panel { font-size:.78rem; gap:7px; } .nitro-btn { min-width:66px; min-height:48px; } }
