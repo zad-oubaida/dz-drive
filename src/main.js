@@ -32,12 +32,38 @@ try {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.prepend(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 2));
-  const sun = new THREE.DirectionalLight(0xfff0d2, 2.1);
-  sun.position.set(-18, 28, 12);
+  scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 1.65));
+  const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
+  sun.position.set(-42, 62, 28);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+  sun.shadow.bias = -0.00018;
+  sun.shadow.normalBias = 0.025;
   scene.add(sun);
+
+  // Procedural atmospheric sky: warm horizon, blue zenith and a soft sun disc.
+  const skyCanvas=document.createElement("canvas");
+  skyCanvas.width=512; skyCanvas.height=256;
+  const skyCtx=skyCanvas.getContext("2d");
+  const skyGradient=skyCtx.createLinearGradient(0,0,0,256);
+  skyGradient.addColorStop(0,"#294b70");
+  skyGradient.addColorStop(0.48,"#83a9bd");
+  skyGradient.addColorStop(0.78,"#e6b98b");
+  skyGradient.addColorStop(1,"#f1d5ae");
+  skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,512,256);
+  const sunGlow=skyCtx.createRadialGradient(385,177,3,385,177,74);
+  sunGlow.addColorStop(0,"rgba(255,246,215,0.95)");
+  sunGlow.addColorStop(0.22,"rgba(255,221,167,0.42)");
+  sunGlow.addColorStop(1,"rgba(255,221,167,0)");
+  skyCtx.fillStyle=sunGlow;skyCtx.fillRect(300,92,170,170);
+  const skyTexture=new THREE.CanvasTexture(skyCanvas);
+  skyTexture.colorSpace=THREE.SRGBColorSpace;
+  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(480,32,18),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false}));
+  scene.add(skyDome);
+  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:0xffe4b5}));
+  sunDisc.position.set(155,105,-290);scene.add(sunDisc);
   const nightAmbient = new THREE.HemisphereLight(0x253b68, 0x11151a, 0.45);
   nightAmbient.visible = false;
   scene.add(nightAmbient);
@@ -296,8 +322,8 @@ try {
       steps: 1, bevelSize: 0.055, bevelThickness: 0.055, curveSegments: 5
     });
     shellGeometry.translate(0, 0.42, -(profile.length - 0.24) / 2);
-    const body = new THREE.Mesh(shellGeometry, new THREE.MeshStandardMaterial({
-      color, roughness: 0.28, metalness: 0.24
+    const body = new THREE.Mesh(shellGeometry, new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.24, metalness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.18
     }));
     body.castShadow = true;
     body.receiveShadow = true;
@@ -399,6 +425,20 @@ try {
   }
 
   const player = makeCar(0x16734c, true, 0);
+  // Functional LED headlamps and soft road illumination for night driving.
+  const headlampMat = new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffedc4,emissiveIntensity:1.4});
+  const headlamps=[];
+  for(const x of [-0.58,0.58]){
+    const lens=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.14,0.045),headlampMat);
+    lens.position.set(x,0.9,2.02);player.add(lens);
+    const beam=new THREE.SpotLight(0xdcecff,0,58,Math.PI/7,0.55,1.3);
+    beam.position.set(x,0.92,2.05);beam.target.position.set(x,0.15,24);
+    player.add(beam,beam.target);headlamps.push(beam);
+  }
+  const cabinGlow=new THREE.PointLight(0xffd99a,0,4,2);
+  cabinGlow.position.set(0,1.7,0);player.add(cabinGlow);
+  player.userData.headlamps=headlamps;
+  player.userData.cabinGlow=cabinGlow;
   player.userData.laneOffset = 0;
   player.position.set(roadCenterX(5), 0, 5);
   scene.add(player);
@@ -600,6 +640,12 @@ try {
   });
   weatherButton.addEventListener("click", () => {
     nightMode = !nightMode;
+    player.userData.headlamps.forEach(light=>light.intensity=nightMode?3.2:0);
+    player.userData.cabinGlow.intensity=nightMode?0.35:0;
+    sun.intensity=nightMode?0.12:2.35;
+    nightAmbient.visible=nightMode;
+    skyDome.visible=!nightMode;
+    sunDisc.visible=!nightMode;
     scene.background.set(nightMode ? 0x101a32 : 0x9bb6c0);
     scene.fog.color.set(nightMode ? 0x101a32 : 0x9bb6c0);
     sun.intensity = nightMode ? 0.28 : 2.1;
