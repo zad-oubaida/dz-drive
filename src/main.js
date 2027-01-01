@@ -846,6 +846,11 @@ try {
       }
       const targetOffset = lanes[car.userData.targetLane];
       car.userData.laneOffset = THREE.MathUtils.damp(car.userData.laneOffset, targetOffset, 1.9, dt);
+      if (car.userData.impactKick) {
+        car.userData.laneOffset += car.userData.impactKick * dt;
+        car.userData.impactKick = THREE.MathUtils.damp(car.userData.impactKick, 0, 3.8, dt);
+        if (Math.abs(car.userData.impactKick) < 0.08) car.userData.impactKick = 0;
+      }
       car.position.x = roadCenterX(car.position.z) + car.userData.laneOffset;
       if (Math.abs(car.userData.laneOffset - targetOffset) < 0.12) car.userData.lane = car.userData.targetLane;
 
@@ -863,12 +868,34 @@ try {
         car.userData.changeCooldown = 2 + Math.random() * 2;
       }
 
-      if (collisionCooldown === 0 &&
-          Math.abs(car.position.z - player.position.z) < 2.9 &&
-          Math.abs(car.position.x - player.position.x) < 1.75) {
-        speed = Math.max(0, speed - 48);
-        collisionCooldown = 1.1;
-        statusLabel.textContent = "انتبه! اصطدام — خفّف السرعة";
+      // Physical traffic collision: detect overlapping vehicle bounds and
+      // apply an impact response instead of allowing cars to pass through.
+      const dx = player.position.x - car.position.x;
+      const dz = player.position.z - car.position.z;
+      const overlapX = 1.85 - Math.abs(dx);
+      const overlapZ = 3.65 - Math.abs(dz);
+      if (overlapX > 0 && overlapZ > 0) {
+        const impactSide = Math.abs(dx) > 0.08 ? Math.sign(dx) : (Math.random() < 0.5 ? -1 : 1);
+        const impactStrength = THREE.MathUtils.clamp(speed / 150, 0.25, 1);
+        speed = Math.max(0, speed * (1 - 0.68 * impactStrength) - 18);
+        // Separate the cars so they cannot remain interpenetrating.
+        const separation = Math.min(1.15, overlapX * 0.72 + 0.18);
+        player.userData.laneOffset = THREE.MathUtils.clamp(
+          player.userData.laneOffset + impactSide * separation, -7.2, 7.2
+        );
+        car.userData.laneOffset = THREE.MathUtils.clamp(
+          car.userData.laneOffset - impactSide * separation * 0.65, -7.4, 7.4
+        );
+        car.userData.targetLane = car.userData.lane;
+        car.userData.changeCooldown = 2.2;
+        car.userData.impactKick = -impactSide * (1.8 + impactStrength * 2.5);
+        player.rotation.z = impactSide * 0.16;
+        collisionCooldown = 1.05;
+        statusLabel.textContent = "اصطدام! تضررت السيارة — انتبه للمرور";
+        statusLabel.classList.add("over");
+        // Brief camera jolt makes the impact perceptible without obscuring control.
+        camera.position.x += impactSide * 0.75;
+        camera.position.y += 0.35;
       }
     }
 
