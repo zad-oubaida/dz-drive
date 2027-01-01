@@ -14,7 +14,17 @@
       <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
       <div class="speed-box"><strong id="speed">0</strong><span>KM/H</span></div>
     </div>
-    <div class="hint">استعمل الأسهم أو WASD للقيادة</div>
+    <div class="hint">استعمل الأسهم أو WASD أو أزرار اللمس للقيادة</div>
+    <section class="touch-controls" aria-label="أزرار القيادة باللمس">
+      <div class="steering-controls">
+        <button class="control-btn" type="button" data-key="arrowleft" aria-label="يسار">◀</button>
+        <button class="control-btn" type="button" data-key="arrowright" aria-label="يمين">▶</button>
+      </div>
+      <div class="pedal-controls">
+        <button class="control-btn brake-btn" type="button" data-key="arrowdown">فرامل</button>
+        <button class="control-btn accelerate-btn" type="button" data-key="arrowup">تسارع</button>
+      </div>
+    </section>
     <div class="bottom-bar"><span id="status">جاهز للانطلاق</span><button id="reset" type="button">إعادة التشغيل</button></div>
     <div id="error" role="alert"></div>
   </main>
