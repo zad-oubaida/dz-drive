@@ -327,3 +327,28 @@ body.night-mode {
   #game .boost-panel button { padding:6px 8px; }
   #game .touch-controls { bottom:48px; }
 }
+
+
+/* Premium motorsport HUD */
+#game { background:linear-gradient(180deg,rgba(7,14,18,.08),rgba(4,9,12,.28)); }
+#game .topbar { padding:18px 26px; background:linear-gradient(100deg,rgba(6,17,18,.94),rgba(13,32,30,.76)); border-bottom:1px solid rgba(218,185,112,.55); box-shadow:0 12px 35px rgba(0,0,0,.2); }
+#game .brand strong { color:#f2d18a; letter-spacing:3px; font-size:1.35rem; }
+#game .brand small { display:block; color:#a9c2b7; font-size:.58rem; letter-spacing:2.2px; margin-top:3px; }
+#game .speed-box { border:1px solid rgba(229,196,126,.6); background:linear-gradient(145deg,rgba(18,35,33,.96),rgba(5,14,16,.92)); border-radius:10px; padding:8px 18px; }
+#game .speed-box strong { color:#f3d38f; font-size:2rem; font-variant-numeric:tabular-nums; }
+#game .stat-box strong { color:#e5c27e; font-variant-numeric:tabular-nums; }
+#game .stat-box span { color:#a9b9b3; letter-spacing:1.2px; }
+#game .boost-panel { background:rgba(7,17,18,.82); border:1px solid rgba(219,184,105,.42); border-radius:12px; box-shadow:0 12px 36px rgba(0,0,0,.22); }
+#game .boost-track { background:#182b2a; border:1px solid rgba(255,255,255,.12); height:8px; }
+#game .boost-track div { background:linear-gradient(90deg,#b18a4b,#f4d99a); }
+#game .boost-panel button, #game .bottom-bar button { border:1px solid rgba(228,194,120,.45); border-radius:8px; background:linear-gradient(145deg,#24433a,#10251f); color:#f4e7c8; padding:9px 13px; }
+#game .boost-panel button:hover, #game .bottom-bar button:hover { background:linear-gradient(145deg,#3b5c48,#1c392c); transform:translateY(-1px); }
+#game #free-roam { background:linear-gradient(135deg,#d9b66d,#a77b36)!important; color:#142019!important; }
+#game .bottom-bar { background:linear-gradient(100deg,rgba(5,14,15,.96),rgba(13,29,26,.9)); border-top:1px solid rgba(219,184,105,.48); padding:13px 24px; }
+#game #status { color:#d9c79f; }
+#game .touch-controls { background:rgba(6,15,16,.62); border:1px solid rgba(222,190,126,.3); box-shadow:0 12px 34px rgba(0,0,0,.2); }
+#game .control-btn { border:1px solid rgba(238,211,157,.45); background:linear-gradient(145deg,#2b4a40,#10251f); color:#f5e8c8; border-radius:10px; min-width:54px; padding:11px 17px; }
+#game .brake-btn { background:linear-gradient(145deg,#873b32,#4b211e); }
+#game .accelerate-btn { background:linear-gradient(145deg,#d6b36d,#98703b); color:#142019; }
+#game .nitro-btn { background:linear-gradient(145deg,#387e87,#1c4650); }
+@media (max-width:650px) { #game .topbar { padding:10px 12px; } #game .brand strong { font-size:1rem; } #game .speed-box strong { font-size:1.4rem; } #game .stat-box strong { font-size:1.1rem; } }
