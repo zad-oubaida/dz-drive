@@ -62,9 +62,29 @@ try {
   roadTexture.colorSpace = THREE.SRGBColorSpace;
   asphalt.map = roadTexture;
   asphalt.roughness = 0.96;
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(17, 500), asphalt);
-  road.rotation.x = -Math.PI / 2;
-  road.position.z = -170;
+  // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
+  const roadCenterX = (z) => 4.1 * Math.sin((z + 28) * 0.008) + 1.25 * Math.sin((z - 12) * 0.018);
+  const roadPositions = [];
+  const roadUvs = [];
+  const roadIndices = [];
+  const roadStart = 82, roadEnd = -422, roadStep = 4;
+  let roadRow = 0;
+  for (let z = roadStart; z >= roadEnd; z -= roadStep, roadRow++) {
+    const center = roadCenterX(z);
+    roadPositions.push(center - 8.5, 0, z, center + 8.5, 0, z);
+    const v = (roadStart - z) / 18;
+    roadUvs.push(0, v, 1, v);
+    if (roadRow > 0) {
+      const a = (roadRow - 1) * 2, b = a + 1, c = roadRow * 2, d = c + 1;
+      roadIndices.push(a, c, b, b, c, d);
+    }
+  }
+  const roadGeometry = new THREE.BufferGeometry();
+  roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(roadPositions, 3));
+  roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(roadUvs, 2));
+  roadGeometry.setIndex(roadIndices);
+  roadGeometry.computeVertexNormals();
+  const road = new THREE.Mesh(roadGeometry, asphalt);
   road.receiveShadow = true;
   scene.add(road);
 
@@ -78,21 +98,25 @@ try {
     }
   }
 
-  for (const x of [-8.35, 8.35]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 500), lanePaint);
-    edge.position.set(x, 0.03, -170);
-    scene.add(edge);
-  }
-
-  // Guardrails and regularly spaced roadside posts add depth without heavy assets.
   const roadside = [];
+  const railSegments = [];
+  for (let z = 78; z > -420; z -= 8) {
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 8.2), lanePaint);
+      edge.position.set(roadCenterX(z) + side * 8.35, 0.03, z - 4);
+      scene.add(edge);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 8.2), material(0x9a9c96, 0.55));
+      rail.position.set(roadCenterX(z) + side * 9.1, 0.52, z - 4);
+      scene.add(rail);
+      railSegments.push({ mesh: rail, side, z: z - 4 });
+    }
+  }
+  // Posts are individually positioned on the curved shoulder.
   for (const side of [-1, 1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 500), material(0x9a9c96, 0.55));
-    rail.position.set(side * 9.1, 0.52, -170);
-    scene.add(rail);
     for (let z = 45; z > -430; z -= 24) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), material(0xd2d0c4));
-      post.position.set(side * 9.1, 0.35, z);
+      post.position.set(roadCenterX(z) + side * 9.1, 0.35, z);
+      post.userData.roadOffset = side * 9.1;
       scene.add(post);
       roadside.push(post);
     }
@@ -114,7 +138,8 @@ try {
       leaf.rotation.x = Math.sin(angle) * 0.9;
       tree.add(leaf);
     }
-    tree.position.set(x, 0, z);
+    tree.position.set(roadCenterX(z) + x, 0, z);
+    tree.userData.roadOffset = x;
     scene.add(tree);
     scenery.push(tree);
   }
@@ -136,7 +161,8 @@ try {
     panel.position.y = 3.0;
     panel.rotation.y = side < 0 ? Math.PI : 0;
     sign.add(panel);
-    sign.position.set(x, 0, z);
+    sign.position.set(roadCenterX(z) + x, 0, z);
+    sign.userData.roadOffset = x;
     scene.add(sign);
     scenery.push(sign);
   }
@@ -147,6 +173,74 @@ try {
   addRoadSign(-12.4, -62, "الجزائر", "ALGER", -1);
   addRoadSign(12.4, -180, "وهران", "ORAN", 1);
   addRoadSign(-12.4, -310, "الطريق السيار", "AUTOROUTE", -1);
+
+  function addRoadsideBuilding(side, z, variant = 0) {
+    const building = new THREE.Group();
+    const width = 6.5 + (variant % 3) * 1.1;
+    const height = 3.8 + (variant % 2) * 1.25;
+    const depth = 5.2 + (variant % 2) * 0.8;
+    const wallColors = [0xd2c1a2, 0xc8b79b, 0xb9b5a7, 0xd8cdb9];
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
+      material(wallColors[variant % wallColors.length], 0.92)
+    );
+    wall.position.y = height / 2;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    building.add(wall);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.35, 0.28, depth + 0.35),
+      material(0x8a5140, 0.86)
+    );
+    roof.position.y = height + 0.12;
+    building.add(roof);
+
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0x52717a, roughness: 0.32, metalness: 0.12
+    });
+    for (const wx of [-width * 0.28, width * 0.28]) {
+      const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.07), windowMat);
+      windowMesh.position.set(wx, height * 0.62, side < 0 ? depth / 2 + 0.04 : -depth / 2 - 0.04);
+      building.add(windowMesh);
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 1.28, 0.09),
+        material(0xe7dfcf, 0.75)
+      );
+      frame.position.copy(windowMesh.position);
+      frame.position.z += side < 0 ? 0.035 : -0.035;
+      building.add(frame);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.05, 0.1), material(0x59483a, 0.8));
+    door.position.set(0, 1.03, side < 0 ? depth / 2 + 0.06 : -depth / 2 - 0.06);
+    building.add(door);
+
+    const signCanvas = document.createElement("canvas");
+    signCanvas.width = 384; signCanvas.height = 96;
+    const signCtx = signCanvas.getContext("2d");
+    signCtx.fillStyle = "#146343"; signCtx.fillRect(0, 0, 384, 96);
+    signCtx.strokeStyle = "#e5d18b"; signCtx.lineWidth = 5; signCtx.strokeRect(3, 3, 378, 90);
+    signCtx.fillStyle = "#fff"; signCtx.font = "bold 34px Tahoma"; signCtx.textAlign = "center";
+    signCtx.fillText(variant % 2 ? "استراحة الطريق" : "خدمات الطريق", 192, 61);
+    const signTexture = new THREE.CanvasTexture(signCanvas);
+    const shopSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 0.85),
+      new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.7 })
+    );
+    shopSign.position.set(0, height - 0.75, side < 0 ? depth / 2 + 0.11 : -depth / 2 - 0.11);
+    if (side > 0) shopSign.rotation.y = Math.PI;
+    building.add(shopSign);
+
+    const localX = side * (18.5 + (variant % 2) * 3.2);
+    building.position.set(roadCenterX(z) + localX, 0, z);
+    building.userData.roadOffset = localX;
+    building.userData.isBuilding = true;
+    scene.add(building);
+    scenery.push(building);
+  }
+  for (let i = 0, z = 24; z > -410; z -= 72, i++) {
+    addRoadsideBuilding(i % 2 ? 1 : -1, z, i);
+  }
 
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
@@ -267,7 +361,8 @@ try {
   }
 
   const player = makeCar(0x16734c, true, 0);
-  player.position.set(0, 0, 5);
+  player.userData.laneOffset = 0;
+  player.position.set(roadCenterX(5), 0, 5);
   scene.add(player);
 
   const traffic = [];
@@ -277,7 +372,9 @@ try {
     const lane = i % 3;
     const modelIndex = i % algerianModels.length;
     const car = makeCar(colors[i % colors.length], false, modelIndex);
-    car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 38 - (i % 3) * 13);
+    const trafficZ = -34 - Math.floor(i / 3) * 38 - (i % 3) * 13;
+    car.position.set(roadCenterX(trafficZ) + lanes[lane], 0, trafficZ);
+    car.userData.laneOffset = lanes[lane];
     car.userData.displayName = algerianModels[modelIndex];
     car.userData.lane = lane;
     car.userData.targetLane = lane;
@@ -322,7 +419,8 @@ try {
   let elapsed = 0;
   let collisionCooldown = 0;
   document.querySelector("#reset").addEventListener("click", () => {
-    player.position.x = 0;
+    player.userData.laneOffset = 0;
+    player.position.x = roadCenterX(player.position.z);
     player.rotation.z = 0;
     speed = 0;
     for (let i = 0; i < traffic.length; i++) {
@@ -332,7 +430,9 @@ try {
       car.userData.targetLane = lane;
       car.userData.speed = car.userData.cruiseSpeed;
       car.userData.changeCooldown = 1.5 + (i % 4);
-      car.position.set(lanes[lane], 0, -34 - Math.floor(i / 3) * 38 - (i % 3) * 13);
+      const resetZ = -34 - Math.floor(i / 3) * 38 - (i % 3) * 13;
+      car.userData.laneOffset = lanes[lane];
+      car.position.set(roadCenterX(resetZ) + lanes[lane], 0, resetZ);
     }
     statusLabel.textContent = "جاهز للانطلاق";
   });
@@ -342,16 +442,16 @@ try {
   function laneIsClear(car, laneIndex) {
     const x = lanes[laneIndex];
     return traffic.every((other) => {
-      if (other === car || Math.abs(other.position.x - x) > 1.65) return true;
+      if (other === car || Math.abs(other.userData.laneOffset - x) > 1.65) return true;
       return Math.abs(other.position.z - car.position.z) > 17;
-    }) && !(Math.abs(player.position.x - x) < 1.65 && Math.abs(player.position.z - car.position.z) < 19);
+    }) && !(Math.abs(player.userData.laneOffset - x) < 1.65 && Math.abs(player.position.z - car.position.z) < 19);
   }
 
   function chooseLane(car) {
     const current = car.userData.lane;
     let blocker = null;
     for (const other of traffic) {
-      if (other === car || Math.abs(other.position.x - lanes[current]) > 1.65) continue;
+      if (other === car || Math.abs(other.userData.laneOffset - lanes[current]) > 1.65) continue;
       const gap = car.position.z - other.position.z;
       if (gap > 0 && gap < 24 && other.userData.speed < car.userData.cruiseSpeed - 1.5) {
         if (!blocker || gap < blocker.gap) blocker = { other, gap };
@@ -395,7 +495,10 @@ try {
 
     // World +X is screen-right from the chase camera, so left input must move toward -X.
     const steering = (right ? 1 : 0) - (left ? 1 : 0);
-    player.position.x = THREE.MathUtils.clamp(player.position.x + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4);
+    player.userData.laneOffset = THREE.MathUtils.clamp(
+      player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
+    );
+    player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
     player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
     for (const wheel of player.userData.wheels) {
       wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
@@ -406,14 +509,20 @@ try {
     for (const mark of laneMarks) {
       mark.position.z += playerSpeed * dt;
       if (mark.position.z > 32) mark.position.z -= 490;
+      mark.position.x = roadCenterX(mark.position.z) + (mark.position.x < 0 ? -2.8 : 2.8);
     }
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
       if (post.position.z > 32) post.position.z -= 490;
+      post.position.x = roadCenterX(post.position.z) + post.userData.roadOffset;
+    }
+    for (const rail of railSegments) {
+      rail.mesh.position.x = roadCenterX(rail.z) + rail.side * 9.1;
     }
     for (const item of scenery) {
       item.position.z += playerSpeed * dt;
       if (item.position.z > 42) item.position.z -= 490;
+      item.position.x = roadCenterX(item.position.z) + item.userData.roadOffset;
     }
 
     for (const car of traffic) {
@@ -422,16 +531,19 @@ try {
         chooseLane(car);
         car.userData.changeCooldown = 1.2;
       }
-      const targetX = lanes[car.userData.targetLane];
-      car.position.x = THREE.MathUtils.damp(car.position.x, targetX, 1.9, dt);
-      if (Math.abs(car.position.x - targetX) < 0.12) car.userData.lane = car.userData.targetLane;
+      const targetOffset = lanes[car.userData.targetLane];
+      car.userData.laneOffset = THREE.MathUtils.damp(car.userData.laneOffset, targetOffset, 1.9, dt);
+      car.position.x = roadCenterX(car.position.z) + car.userData.laneOffset;
+      if (Math.abs(car.userData.laneOffset - targetOffset) < 0.12) car.userData.lane = car.userData.targetLane;
 
       const relativeSpeed = playerSpeed - car.userData.speed;
       car.position.z += relativeSpeed * dt;
       if (car.position.z > 28) {
         const farthest = Math.min(...traffic.map((item) => item.position.z));
         const lane = Math.floor(Math.random() * lanes.length);
-        car.position.set(lanes[lane], 0, farthest - 48 - Math.random() * 25);
+        const spawnZ = farthest - 48 - Math.random() * 25;
+        car.userData.laneOffset = lanes[lane];
+        car.position.set(roadCenterX(spawnZ) + lanes[lane], 0, spawnZ);
         car.userData.lane = lane;
         car.userData.targetLane = lane;
         car.userData.speed = car.userData.cruiseSpeed;
@@ -454,8 +566,9 @@ try {
     }
 
     speedLabel.textContent = Math.round(speed);
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, player.position.x * 0.35, 3, dt);
-    camera.lookAt(player.position.x * 0.2, 0.8, -8);
+    const cameraRoadX = roadCenterX(-8);
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraRoadX + player.userData.laneOffset * 0.35, 3, dt);
+    camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
     renderer.render(scene, camera);
   }
 
