@@ -94,7 +94,7 @@ try {
       const float PI = 3.14159265359;
       void main() {
         vec3 ray = normalize(vWorldDirection);
-        float mu = max(dot(ray, sunDirection), -1.0);
+        float mu = clamp(dot(ray, sunDirection), -1.0, 1.0);
         float rayleighPhase = 0.75 * (1.0 + mu * mu);
         float g = 0.78;
         float miePhase = (1.0 - g*g) / (4.0*PI*pow(max(1.0 + g*g - 2.0*g*mu, 0.001), 1.5));
@@ -107,7 +107,9 @@ try {
         vec3 blueSky = vec3(0.20, 0.43, 0.72) * rayleighPhase * (1.0 - exp(-height * 3.4));
         vec3 warmSun = vec3(1.0, 0.47, 0.19) * (rayleighPhase * 0.34 + miePhase * 2.2);
         float sunGlow = exp(-pow(1.0 - max(mu, 0.0), 2.0) * 180.0);
-        float warmBand = horizon * exp(-pow((ray.x - sunAzimuth) * 1.8, 2.0));
+        // Align the warm horizon with the sun's actual horizontal direction.
+        float sunHorizontalAlignment = ray.x * sin(sunAzimuth) - ray.z * cos(sunAzimuth);
+        float warmBand = horizon * exp(-pow(1.0 - sunHorizontalAlignment, 2.0) * 8.0);
         vec3 horizonWarm = vec3(1.0, 0.43, 0.20) * warmBand * (0.18 + 0.72 * (1.0 - smoothstep(-0.12, 0.22, sunElevation)));
         vec3 colour = blueSky * transmittance + vec3(0.42,0.58,0.78) * horizon * 0.34;
         colour += warmSun * sunGlow * (0.25 + 0.75 * horizon);
@@ -1704,7 +1706,6 @@ try {
   const sunriseDuration = 210; // seconds of active race time from pre-dawn to sunrise
   const sunriseStartElevation = -0.035;
   const sunriseEndElevation = 0.24;
-  const sunriseForward = new THREE.Vector3(0.08, 0, -1).normalize();
   function updateSunrise(dt) {
     if (nightMode || paused) return;
     sunriseProgress = Math.min(1, sunriseProgress + dt / sunriseDuration);
