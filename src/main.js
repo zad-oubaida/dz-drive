@@ -12,6 +12,8 @@ const pauseButton = document.querySelector("#pause");
 const cameraButton = document.querySelector("#camera-toggle");
 const weatherButton = document.querySelector("#weather-toggle");
 const hornButton = document.querySelector("#horn");
+const mapCanvas = document.querySelector("#route-map");
+const mapCtx = mapCanvas?.getContext("2d");
 
 try {
   const scene = new THREE.Scene();
@@ -129,6 +131,29 @@ try {
   const road = new THREE.Mesh(roadGeometry, asphalt);
   road.receiveShadow = true;
   scene.add(road);
+  // Scattered asphalt pothole patches; placed on the road surface and recycled with the highway.
+  const potholes = [];
+  const potholeMat = new THREE.MeshStandardMaterial({ color: 0x171b1b, roughness: 1, metalness: 0 });
+  const potholeRimMat = new THREE.MeshStandardMaterial({ color: 0x555653, roughness: 1 });
+  for (let i = 0; i < 13; i++) {
+    const pit = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.CircleGeometry(0.82 + (i % 3) * 0.12, 11), potholeRimMat);
+    rim.rotation.x = -Math.PI / 2;
+    rim.scale.set(1.35, 0.72, 1);
+    rim.position.y = 0.012;
+    const dark = new THREE.Mesh(new THREE.CircleGeometry(0.68 + (i % 2) * 0.12, 11), potholeMat);
+    dark.rotation.x = -Math.PI / 2;
+    dark.scale.set(1.35, 0.72, 1);
+    dark.position.y = 0.018;
+    pit.add(rim, dark);
+    const z = 38 - i * 37;
+    const offset = [-4.2, 3.6, -1.8, 5.2, -5.1][i % 5];
+    pit.position.set(roadCenterX(z) + offset, 0, z);
+    pit.userData.roadOffset = offset;
+    scene.add(pit);
+    potholes.push(pit);
+  }
+
 
   const laneMarks = [];
   for (let z = 55; z > -430; z -= 14) {
@@ -704,6 +729,7 @@ try {
   function setFreeRoam(enabled) {
     freeRoam = enabled;
     road.visible = !enabled;
+    potholes.forEach(o => o.visible = !enabled);
     ground.visible = !enabled;
     laneMarks.forEach(o=>o.visible=!enabled);
     roadEdges.forEach(o=>o.visible=!enabled);
@@ -961,6 +987,8 @@ try {
         player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
       );
       player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
+      // Keep the vehicle body tangent to the actual curved road centerline.
+      player.rotation.y = roadYaw(player.position.z);
       player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
     }
     for (const wheel of player.userData.wheels) {
@@ -975,6 +1003,12 @@ try {
       if (mark.position.z > 32) mark.position.z -= 490;
       mark.position.x = roadCenterX(mark.position.z) + mark.userData.roadOffset;
       mark.rotation.y = roadYaw(mark.position.z);
+    }
+    for (const pit of potholes) {
+      pit.position.z += playerSpeed * dt;
+      if (pit.position.z > 32) pit.position.z -= 490;
+      pit.position.x = roadCenterX(pit.position.z) + pit.userData.roadOffset;
+      pit.rotation.y = roadYaw(pit.position.z);
     }
     for (const edge of roadEdges) {
       edge.position.z += playerSpeed * dt;
@@ -1016,6 +1050,7 @@ try {
         if (Math.abs(car.userData.impactKick) < 0.08) car.userData.impactKick = 0;
       }
       car.position.x = roadCenterX(car.position.z) + car.userData.laneOffset;
+      car.rotation.y = roadYaw(car.position.z);
       if (Math.abs(car.userData.laneOffset - targetOffset) < 0.12) car.userData.lane = car.userData.targetLane;
 
       const relativeSpeed = playerSpeed - car.userData.speed;
@@ -1089,6 +1124,27 @@ try {
       camera.position.y = THREE.MathUtils.damp(camera.position.y, 6.5, 3, dt);
       camera.position.z = 12;
       camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
+    }
+    if (mapCtx && mapCanvas) {
+      const w = mapCanvas.width, h = mapCanvas.height;
+      mapCtx.clearRect(0, 0, w, h);
+      mapCtx.fillStyle = "rgba(5,17,16,.88)";
+      mapCtx.fillRect(0, 0, w, h);
+      mapCtx.strokeStyle = "rgba(224,207,159,.18)";
+      mapCtx.lineWidth = 1;
+      for (let g = 18; g < w; g += 28) { mapCtx.beginPath(); mapCtx.moveTo(g, 0); mapCtx.lineTo(g, h); mapCtx.stroke(); mapCtx.beginPath(); mapCtx.moveTo(0, g); mapCtx.lineTo(w, g); mapCtx.stroke(); }
+      mapCtx.beginPath();
+      for (let z = 55; z >= -430; z -= 4) {
+        const x = w / 2 + roadCenterX(z) * 2.05;
+        const y = 10 + (55 - z) / 485 * (h - 20);
+        if (z === 55) mapCtx.moveTo(x, y); else mapCtx.lineTo(x, y);
+      }
+      mapCtx.strokeStyle = "#d9c28a"; mapCtx.lineWidth = 8; mapCtx.lineCap = "round"; mapCtx.stroke();
+      mapCtx.strokeStyle = "#203b34"; mapCtx.lineWidth = 3; mapCtx.stroke();
+      const px = w / 2 + roadCenterX(player.position.z) * 2.05 + player.userData.laneOffset * 2.05;
+      const py = 10 + (55 - player.position.z) / 485 * (h - 20);
+      mapCtx.fillStyle = "#ffffff"; mapCtx.beginPath(); mapCtx.arc(px, py, 5, 0, Math.PI * 2); mapCtx.fill();
+      mapCtx.strokeStyle = "#e2bd69"; mapCtx.lineWidth = 2; mapCtx.stroke();
     }
     renderer.render(scene, camera);
   }
