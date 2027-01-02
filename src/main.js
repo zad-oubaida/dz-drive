@@ -1066,8 +1066,12 @@ try {
   const vehicleLoader = new GLTFLoader();
   function applySelectedVehicle() {
     const replacement = makeCar(vehicleColors[selectedModelIndex], true, selectedModelIndex);
+    // Keep a snapshot: adding children to player removes them from replacement.children.
+    // The old loop ran after re-parenting, so it hid nothing and left box-built geometry
+    // overlapping the imported GLB body.
+    const replacementParts = [...replacement.children];
     player.clear();
-    for (const child of replacement.children) player.add(child);
+    for (const child of replacementParts) player.add(child);
     player.userData.wheels = replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
     player.userData.headlamps = headlamps;
@@ -1108,9 +1112,11 @@ try {
         normalized.rotation.y = 0;
         player.add(normalized);
         importedPlayerModel = normalized;
-        // Hide the procedural shell and interior only; retain the car's signal lamps.
-        for (const child of replacement.children) {
-          if (child.parent === player && child.userData !== undefined && !player.userData.indicatorLights?.includes(child)) {
+        // Hide all procedural body/interior/wheel meshes now that the GLB is ready.
+        // Keep only the dedicated indicator meshes so the turn signals still work.
+        const signalMeshes = new Set(player.userData.indicatorLights || []);
+        for (const child of replacementParts) {
+          if (child.parent === player && !signalMeshes.has(child)) {
             child.visible = false;
           }
         }
