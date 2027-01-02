@@ -1145,6 +1145,15 @@ try {
   scene.add(previewCar);
   const garageElement = document.querySelector("#garage");
   const garageName = document.querySelector("#garage-car-name");
+  const garageInfo = {
+    index: document.querySelector("#garage-info-index"),
+    title: document.querySelector("#garage-info-title"),
+    maker: document.querySelector("#garage-info-maker"),
+    vehicleClass: document.querySelector("#garage-info-class"),
+    use: document.querySelector("#garage-info-use"),
+    model: document.querySelector("#garage-info-model")
+  };
+  const vehicleProfiles = [{ maker: "Dacia", vehicleClass: "سيدان", use: "عائلية / يومية", model: "معاينة ثلاثية الأبعاد" }];
   const garageCount = document.querySelector("#garage-count");
   const garageOpenButton = document.querySelector("#garage-open");
   const wikiImage=document.querySelector("#garage-wiki-image");
@@ -1279,6 +1288,14 @@ try {
     scene.add(previewCar);
     garageName.textContent = vehicleNames[selectedModelIndex];
     garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
+    const profile = vehicleProfiles[selectedModelIndex] || { maker: "—", vehicleClass: "—", use: "—", model: "قيد التجهيز" };
+    const profileIndex = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
+    garageInfo.index.textContent = profileIndex;
+    garageInfo.title.textContent = vehicleNames[selectedModelIndex];
+    garageInfo.maker.textContent = profile.maker;
+    garageInfo.vehicleClass.textContent = profile.vehicleClass;
+    garageInfo.use.textContent = profile.use;
+    garageInfo.model.textContent = profile.model;
     loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
     if (selectedModelIndex === 0) {
       wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
