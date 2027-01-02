@@ -1204,19 +1204,22 @@ try {
     loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
     if (selectedModelIndex === 0) {
       wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
-      vehicleLoader.load("./dacia_logan.glb", (gltf) => {
+      loadDaciaLoganScene().then((source) => {
         if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
         previewImportedModel = new THREE.Group();
-        previewImportedModel.add(prepareLoganModel(gltf.scene));
+        previewImportedModel.add(prepareLoganModel(source));
         if (previewCar.userData.interiorGroup) previewImportedModel.add(previewCar.userData.interiorGroup);
         previewImportedModel.rotation.y = -0.62;
         previewImportedModel.position.set(0,0,0);
         previewCar.visible = false;
         scene.add(previewImportedModel);
         wikiStatus.textContent = "نموذج Dacia Logan ثلاثي الأبعاد محمّل";
-      }, undefined, (error) => {
+      }).catch((error) => {
         console.error("Garage Dacia Logan preview failed:", error);
-        if (request === previewModelRequest) wikiStatus.textContent = "تعذر تحميل المجسم؛ تظهر المعاينة الاحتياطية";
+        if (request === previewModelRequest) {
+          previewCar.visible = true;
+          wikiStatus.textContent = "تعذر تحميل المجسم الأصلي؛ تظهر سيارة المعاينة الاحتياطية";
+        }
       });
     }
   }
@@ -1262,6 +1265,18 @@ try {
   let importedPlayerModel = null;
   let importedModelRequest = 0;
   const vehicleLoader = new GLTFLoader();
+  // Resolve the asset relative to this module so GitHub Pages subpaths cannot break it.
+  const daciaLoganUrl = new URL("../dacia_logan.glb", import.meta.url).href;
+  let daciaLoganLoadPromise = null;
+  function loadDaciaLoganScene() {
+    if (!daciaLoganLoadPromise) {
+      daciaLoganLoadPromise = new Promise((resolve, reject) => {
+        vehicleLoader.load(daciaLoganUrl, (gltf) => resolve(gltf.scene), undefined, reject);
+      });
+    }
+    // Each consumer receives its own scene graph while the 4.3 MB GLB downloads once.
+    return daciaLoganLoadPromise.then((source) => source.clone(true));
+  }
   function applySelectedVehicle() {
     const replacement = makeCar(vehicleColors[selectedModelIndex], true, selectedModelIndex);
     // Keep a snapshot: adding children to player removes them from replacement.children.
@@ -1299,9 +1314,9 @@ try {
     if (selectedModelIndex === 0) {
       const request = ++importedModelRequest;
       statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
-      vehicleLoader.load("./dacia_logan.glb", (gltf) => {
+      loadDaciaLoganScene().then((source) => {
         if (request !== importedModelRequest || selectedModelIndex !== 0) return;
-        const model = prepareLoganModel(gltf.scene);
+        const model = prepareLoganModel(source);
         // Keep imported GLB meshes inside the render frustum and retain authored PBR materials.
         model.traverse((node) => {
           if (!node.isMesh) return;
@@ -1332,18 +1347,19 @@ try {
           }
         }
         statusLabel.textContent = "تم تحميل نموذج Dacia Logan GLB الحقيقي";
-      }, undefined, (error) => {
+      }).catch((error) => {
         console.error("Dacia Logan GLB load failed:", error);
-        // Restore the procedural fallback only when the real GLB cannot be loaded.
+        // Keep a complete visible fallback rather than making the player's car disappear.
         if (request === importedModelRequest && selectedModelIndex === 0) {
           for (const child of replacementParts) {
             if (child.parent !== player) player.add(child);
+            child.visible = true;
           }
           player.userData.wheels = replacement.userData.wheels;
           if (driverRig && driverRig.parent !== player) player.add(driverRig);
-          player.visible = false; // Never show the primitive fallback as the player's car.
+          player.visible = true;
         }
-        statusLabel.textContent = "تعذر تحميل نموذج Dacia Logan؛ تم الإبقاء على النموذج الاحتياطي";
+        statusLabel.textContent = "تعذر تحميل المجسم الأصلي؛ تظهر الآن معاينة السيارة الاحتياطية";
       });
     }
   }
@@ -1394,8 +1410,8 @@ try {
 
   // Use the same real Dacia Logan GLB for every traffic vehicle.
   // Procedural placeholder cars are removed instead of being left as toy-like boxes.
-  vehicleLoader.load("./dacia_logan.glb", (gltf) => {
-    const daciaTrafficTemplate = prepareLoganModel(gltf.scene);
+  loadDaciaLoganScene().then((source) => {
+    const daciaTrafficTemplate = prepareLoganModel(source);
     daciaTrafficTemplate.traverse((node) => {
       if (!node.isMesh) return;
       node.frustumCulled = false;
@@ -1417,9 +1433,9 @@ try {
       car.userData.displayName = "Dacia Logan";
       car.visible = true;
     }
-  }, undefined, (error) => {
+  }).catch((error) => {
     console.error("Traffic Dacia Logan GLB load failed:", error);
-    // Never show the low-detail placeholder fleet when the real model is unavailable.
+    // Traffic remains hidden if its shared source asset is unavailable.
     for (const car of traffic) car.visible = false;
   });
 
