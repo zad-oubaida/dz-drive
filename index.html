@@ -7,16 +7,14 @@
   <meta name="description" content="DZ Drive - تجربة قيادة على الطريق السريع الجزائري.">
   <title>DZ DRIVE | قيادة جزائرية</title>
   <link rel="stylesheet" href="./src/style.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
   <main id="game">
     <div class="topbar">
       <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
-      <div class="hud-stats"><div class="speed-box"><strong id="speed">0</strong><span>KM/H</span></div><div class="stat-box"><strong id="distance">0.00</strong><span>KM</span></div><div class="stat-box"><strong id="overtakes">0</strong><span>تجاوز</span></div></div>
+      <div class="hud-stats"><div class="speedometer" role="img" aria-label="عداد سرعة السيارة"><div class="speedometer-face"><div class="speedometer-ticks"></div><div class="speedometer-needle" id="speed-needle"></div><div class="speedometer-hub"></div><strong class="speed-value" id="speed">0</strong><span class="speed-unit">KM/H</span><small class="speed-max">220</small></div></div><div class="stat-box"><strong id="distance">0.00</strong><span>KM</span></div><div class="stat-box"><strong id="overtakes">0</strong><span>تجاوز</span></div></div>
     </div>
     <div class="hint">الأسهم أو WASD للقيادة · Shift أو زر نيترو للتسارع الفائق</div>
-    <div class="route-map-wrap"><span>خريطة حقيقية — المحمدية والحرّاش</span><div id="route-map" role="img" aria-label="خريطة الشوارع الحقيقية في المحمدية والحرّاش"></div></div>
     <button id="garage-open" class="garage-open" type="button">🚘 معرض السيارات</button>
     <section id="garage" class="garage" hidden aria-label="معرض السيارات">
       <div class="garage-panel">
