@@ -1615,21 +1615,32 @@ try {
     const nitroActive=(keys.has("shift")||keys.has(" "))&&boost>0&&!braking;
     clutchPedal=keys.has("c")?1:0;
     const coupledRpm=(speed*33.6)*(gearRatios[currentGear]||0)*3.65/60;
-    engineRpm=THREE.MathUtils.clamp(THREE.MathUtils.damp(engineRpm,clutchPedal?(accelerating?4200:950):Math.max(850,coupledRpm),clutchPedal?2.5:5.5,dt),800,7200);
-    // Prevent excessive drivetrain loss at low RPM, which made launch acceleration weak.
-    const gearEfficiency=clutchPedal?0.08:THREE.MathUtils.clamp(1-Math.abs(engineRpm-coupledRpm)/8200,0.62,1);
+    engineRpm=THREE.MathUtils.clamp(
+      THREE.MathUtils.damp(engineRpm,clutchPedal?(accelerating?3800:900):Math.max(850,coupledRpm),clutchPedal?2.8:5.2,dt),
+      800,6800
+    );
+    // Logan-like naturally aspirated petrol torque curve: strongest in the mid-range,
+    // progressively weaker near idle and the rev limit.
+    const rpmFraction=THREE.MathUtils.clamp((engineRpm-850)/5000,0,1);
+    const torqueCurve=0.48+0.52*Math.sin(rpmFraction*Math.PI*0.72);
+    const gearEfficiency=clutchPedal?0:THREE.MathUtils.clamp(1-Math.abs(engineRpm-coupledRpm)/9000,0.72,1);
     if(!keys.has("e")&&!keys.has("q"))gearLock=false;
     if(!gearLock&&keys.has("e")){gearLock=true;if(clutchPedal)currentGear=Math.min(5,currentGear+1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
     if(!gearLock&&keys.has("q")){gearLock=true;if(clutchPedal)currentGear=Math.max(1,currentGear-1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
     boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    const gearTorque=THREE.MathUtils.clamp((engineRpm/4200)*(gearRatios[currentGear]/gearRatios[1]),0.45,1.18)*gearEfficiency;
-    // Balanced launch and mid-range acceleration; retain the existing top-speed cap.
-    speed+=(accelerating?82*gearTorque:-8)*dt;
-    if(nitroActive&&!clutchPedal)speed+=92*dt;
-    if (braking) speed -= 62 * dt;
-    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 265 : 220);
+    // Convert approximate wheel force to km/h/s. Lower gears pull harder, while
+    // aerodynamic drag and rolling resistance naturally limit acceleration at speed.
+    const gearPull=[0,12.0,8.0,5.8,4.3,3.3][currentGear]||0;
+    const engineAcceleration=accelerating&&!clutchPedal?gearPull*torqueCurve*gearEfficiency:0;
+    const rollingResistance=speed>0.5?0.65:0;
+    const aerodynamicDrag=0.000085*speed*speed;
+    const engineBraking=accelerating?0:(speed>0.5?1.15:0);
+    speed+=(engineAcceleration-rollingResistance-aerodynamicDrag-engineBraking)*dt;
+    if(nitroActive&&!clutchPedal)speed+=10*dt;
+    if (braking) speed -= 48 * dt;
+    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);
     distanceKm += (speed / 3.6) * dt / 1000;
     distanceLabel.textContent = distanceKm.toFixed(2);
     boostFill.style.width = `${boost}%`;
