@@ -590,7 +590,7 @@ try {
 
     if(type==="pine") {
       for(let tier=0;tier<3;tier++) {
-        const crown=new THREE.Mesh(pineTierGeo[tier],pineMats[(tier+Math.round(z))%pineMats.length<0?0:(tier+Math.abs(Math.round(z)))%pineMats.length]);
+        const crown=new THREE.Mesh(pineTierGeo[tier],pineMats[Math.abs(Math.floor(z/27)+tier)%pineMats.length]);
         crown.position.y=(3.05+tier*1.28)*scale;
         crown.scale.set(scale,scale,scale);
         crown.castShadow=true;
