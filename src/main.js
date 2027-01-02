@@ -90,7 +90,7 @@ try {
   const roadCtx = roadCanvas.getContext("2d");
   roadCtx.fillStyle = "#343a3a"; roadCtx.fillRect(0, 0, 256, 256);
   let grain = 9137;
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 10000; i++) {
     grain = (grain * 1664525 + 1013904223) >>> 0;
     const x = grain % 256;
     grain = (grain * 1664525 + 1013904223) >>> 0;
@@ -1129,13 +1129,30 @@ try {
       const slipAngle = Math.atan2(lateralVelocity, Math.max(2, forwardSpeed));
       player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.025 - slipAngle * 0.13, 4.5, dt);
     } else {
+      // Highway vehicle dynamics: steering builds lateral velocity instead of teleporting the car sideways.
+      const speedMps = speed / 3.6;
+      const steeringAngle = steering * THREE.MathUtils.clamp(0.42 - speedMps * 0.0015, 0.25, 0.42);
+      player.userData.steeringAngle = THREE.MathUtils.damp(player.userData.steeringAngle || 0, steeringAngle, 8.5, dt);
+      const grip = braking ? 3.1 : 6.8;
+      const lateralAcceleration = player.userData.steeringAngle * speedMps * speedMps / 2.75;
+      lateralVelocity += lateralAcceleration * dt;
+      lateralVelocity *= Math.exp(-grip * dt);
+      if (Math.abs(steering) < 0.01 && Math.abs(lateralVelocity) < 0.035) lateralVelocity = 0;
       player.userData.laneOffset = THREE.MathUtils.clamp(
-        player.userData.laneOffset + steering * (4.2 + speed * 0.035) * dt, -6.4, 6.4
+        player.userData.laneOffset + lateralVelocity * dt, -7.1, 7.1
       );
       player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
-      // Keep the vehicle body tangent to the actual curved road centerline.
-      player.rotation.y = roadYaw(player.position.z);
-      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
+      const roadHeading = roadYaw(player.position.z);
+      const slipAngle = Math.atan2(lateralVelocity, Math.max(3, speedMps));
+      player.rotation.y = roadHeading - slipAngle * 0.72;
+      const bodyRoll = -player.userData.steeringAngle * THREE.MathUtils.clamp(speedMps / 24, 0.25, 1.15);
+      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, bodyRoll, 5.2, dt);
+    }
+    // Damped collision yaw impulse; steering gradually regains authority after impact.
+    player.userData.collisionYawVelocity = player.userData.collisionYawVelocity || 0;
+    if (!freeRoam && Math.abs(player.userData.collisionYawVelocity) > 0.001) {
+      player.rotation.y += player.userData.collisionYawVelocity * dt;
+      player.userData.collisionYawVelocity *= Math.exp(-3.8 * dt);
     }
     // Spring-damper response when a wheel crosses a pothole.
     player.userData.suspensionOffset = player.userData.suspensionOffset || 0;
@@ -1146,7 +1163,7 @@ try {
     player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
     for (const wheel of player.userData.wheels) {
       wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
-      wheel.mesh.rotation.y = wheel.front ? -steering * 0.24 : 0;
+      wheel.mesh.rotation.y = wheel.front ? -(player.userData.steeringAngle || 0) * 0.72 : 0;
     }
     const playerSpeed = speed / 3.6;
 
@@ -1242,28 +1259,26 @@ try {
       const dz = player.position.z - car.position.z;
       const overlapX = 1.85 - Math.abs(dx);
       const overlapZ = 3.65 - Math.abs(dz);
-      if (overlapX > 0 && overlapZ > 0) {
+      if (overlapX > 0 && overlapZ > 0 && collisionCooldown <= 0) {
         const impactSide = Math.abs(dx) > 0.08 ? Math.sign(dx) : (Math.random() < 0.5 ? -1 : 1);
-        const impactStrength = THREE.MathUtils.clamp(speed / 150, 0.25, 1);
-        speed = Math.max(0, speed * (1 - 0.68 * impactStrength) - 18);
-        // Separate the cars so they cannot remain interpenetrating.
-        const separation = Math.min(1.15, overlapX * 0.72 + 0.18);
-        player.userData.laneOffset = THREE.MathUtils.clamp(
-          player.userData.laneOffset + impactSide * separation, -7.2, 7.2
-        );
-        car.userData.laneOffset = THREE.MathUtils.clamp(
-          car.userData.laneOffset - impactSide * separation * 0.65, -7.4, 7.4
-        );
+        const impactStrength = THREE.MathUtils.clamp(speed / 175, 0.18, 1);
+        const impactSpeed = speed / 3.6;
+        speed = Math.max(0, speed * (1 - 0.48 * impactStrength) - 8 - impactStrength * 16);
+        lateralVelocity += impactSide * (1.6 + impactSpeed * 0.11);
+        player.userData.collisionYawVelocity = (player.userData.collisionYawVelocity || 0) - impactSide * (0.55 + impactStrength * 0.9);
+        player.userData.suspensionVelocity = (player.userData.suspensionVelocity || 0) + 1.8 + impactStrength * 2.2;
+        const separation = Math.min(1.55, overlapX * 0.82 + 0.22);
+        player.userData.laneOffset = THREE.MathUtils.clamp(player.userData.laneOffset + impactSide * separation, -7.2, 7.2);
+        car.userData.laneOffset = THREE.MathUtils.clamp(car.userData.laneOffset - impactSide * separation * 0.72, -7.4, 7.4);
         car.userData.targetLane = car.userData.lane;
         car.userData.changeCooldown = 2.2;
-        car.userData.impactKick = -impactSide * (1.8 + impactStrength * 2.5);
-        player.rotation.z = impactSide * 0.16;
+        car.userData.impactKick = -impactSide * (2.2 + impactStrength * 3.2);
+        player.rotation.z = impactSide * (0.12 + impactStrength * 0.12);
         collisionCooldown = 1.05;
-        statusLabel.textContent = "اصطدام! تضررت السيارة — انتبه للمرور";
+        statusLabel.textContent = "اصطدام قوي — فقدان توازن السيارة";
         statusLabel.classList.add("over");
-        // Brief camera jolt makes the impact perceptible without obscuring control.
-        camera.position.x += impactSide * 0.75;
-        camera.position.y += 0.35;
+        camera.position.x += impactSide * (0.45 + impactStrength * 0.6);
+        camera.position.y += 0.2 + impactStrength * 0.25;
       }
     }
 
