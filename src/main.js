@@ -102,7 +102,9 @@ try {
   asphalt.map = roadTexture;
   asphalt.roughness = 0.96;
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
-  const roadCenterX = (z) => 3.6 * Math.sin((z + 28) * (Math.PI * 2 / 490)) + 1.05 * Math.sin((z - 12) * (Math.PI * 4 / 490));
+  // Curved highway centerline; roadYaw aligns markings and barriers to its tangent.
+  const roadCenterX = (z) => 8.2 * Math.sin((z + 28) * (Math.PI * 2 / 390)) + 2.8 * Math.sin((z - 12) * (Math.PI * 4 / 390));
+  const roadYaw = (z) => Math.atan2(roadCenterX(z + 1) - roadCenterX(z - 1), 2);
   const roadPositions = [];
   const roadUvs = [];
   const roadIndices = [];
@@ -969,11 +971,13 @@ try {
       mark.position.z += playerSpeed * dt;
       if (mark.position.z > 32) mark.position.z -= 490;
       mark.position.x = roadCenterX(mark.position.z) + mark.userData.roadOffset;
+      mark.rotation.y = roadYaw(mark.position.z);
     }
     for (const edge of roadEdges) {
       edge.position.z += playerSpeed * dt;
       if (edge.position.z > 32) edge.position.z -= 490;
       edge.position.x = roadCenterX(edge.position.z) + edge.userData.roadOffset;
+      edge.rotation.y = roadYaw(edge.position.z);
     }
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
@@ -985,6 +989,7 @@ try {
       if (rail.z > 32) rail.z -= 490;
       rail.mesh.position.z = rail.z;
       rail.mesh.position.x = roadCenterX(rail.z) + rail.side * 9.1;
+      rail.mesh.rotation.y = roadYaw(rail.z);
     }
     for (const item of scenery) {
       item.position.z += playerSpeed * dt;
