@@ -44,17 +44,18 @@ try {
   }
 
   // Full lighting matrix: hemisphere base, warm key, cool fill and subtle rim.
-  const ambientFill = new THREE.AmbientLight(0xffffff, 0.16);
+  const ambientFill = new THREE.AmbientLight(0xb9d8ff, 0.12);
   scene.add(ambientFill);
-  scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 1.35));
-  const coolFill = new THREE.DirectionalLight(0xb8d8ff, 0.62);
+  const skyHemisphere = new THREE.HemisphereLight(0x9fc9f2, 0x536273, 0.92);
+  scene.add(skyHemisphere);
+  const coolFill = new THREE.DirectionalLight(0x9fcaff, 0.48);
   coolFill.position.set(38, 22, 34);
   scene.add(coolFill);
-  const warmRim = new THREE.DirectionalLight(0xffd3a0, 0.48);
+  const warmRim = new THREE.DirectionalLight(0xffb878, 0.24);
   warmRim.position.set(-28, 15, -38);
   scene.add(warmRim);
-  const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
-  sun.position.set(-42, 62, 28);
+  const sun = new THREE.DirectionalLight(0xffd1a0, 0.35);
+  sun.position.set(38, -12, -310);
   sun.castShadow = false;
   sun.shadow.mapSize.set(512, 512);
   sun.shadow.radius = 3.2;
@@ -64,23 +65,67 @@ try {
   sun.shadow.normalBias = 0.025;
   scene.add(sun);
 
-  // Procedural atmospheric sky: warm horizon, blue zenith and a soft sun disc.
-  const skyCanvas=document.createElement("canvas");
-  skyCanvas.width=512; skyCanvas.height=256;
-  const skyCtx=skyCanvas.getContext("2d");
-  const skyGradient=skyCtx.createLinearGradient(0,0,0,256);
-  skyGradient.addColorStop(0,"#294b70");
-  skyGradient.addColorStop(0.48,"#83a9bd");
-  skyGradient.addColorStop(0.78,"#e6b98b");
-  skyGradient.addColorStop(1,"#f1d5ae");
-  skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,512,256);
-  const sunGlow=skyCtx.createRadialGradient(385,177,3,385,177,74);
-  sunGlow.addColorStop(0,"rgba(255,246,215,0.95)");
-  sunGlow.addColorStop(0.22,"rgba(255,221,167,0.42)");
-  sunGlow.addColorStop(1,"rgba(255,221,167,0)");
-  skyCtx.fillStyle=sunGlow;skyCtx.fillRect(300,92,170,170);
-  const skyTexture=new THREE.CanvasTexture(skyCanvas);
-  skyTexture.colorSpace=THREE.SRGBColorSpace;
+  // Physically-inspired Rayleigh + Mie sky scattering. The sun begins just
+  // below the forward horizon and rises gradually as race time advances.
+  const skyUniforms = {
+    sunDirection: { value: new THREE.Vector3(0.08, -0.035, -1).normalize() },
+    sunElevation: { value: -0.035 },
+    sunAzimuth: { value: 0.08 },
+    timeOfDay: { value: 0 }
+  };
+  const skyMaterial = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorldDirection;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldDirection = normalize(worldPosition.xyz - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vWorldDirection;
+      uniform vec3 sunDirection;
+      uniform float sunElevation;
+      uniform float sunAzimuth;
+      uniform float timeOfDay;
+      const float PI = 3.14159265359;
+      void main() {
+        vec3 ray = normalize(vWorldDirection);
+        float mu = max(dot(ray, sunDirection), -1.0);
+        float rayleighPhase = 0.75 * (1.0 + mu * mu);
+        float g = 0.78;
+        float miePhase = (1.0 - g*g) / (4.0*PI*pow(max(1.0 + g*g - 2.0*g*mu, 0.001), 1.5));
+        float height = max(ray.y, 0.0);
+        float horizon = exp(-abs(ray.y) * 5.2);
+        vec3 betaR = vec3(0.0058, 0.0135, 0.0331);
+        vec3 betaM = vec3(0.021, 0.018, 0.014);
+        float opticalDepth = 1.0 / max(height + 0.035, 0.035);
+        vec3 transmittance = exp(-(betaR * opticalDepth * 0.72 + betaM * opticalDepth * 0.16));
+        vec3 blueSky = vec3(0.20, 0.43, 0.72) * rayleighPhase * (1.0 - exp(-height * 3.4));
+        vec3 warmSun = vec3(1.0, 0.47, 0.19) * (rayleighPhase * 0.34 + miePhase * 2.2);
+        float sunGlow = exp(-pow(1.0 - max(mu, 0.0), 2.0) * 180.0);
+        float warmBand = horizon * exp(-pow((ray.x - sunAzimuth) * 1.8, 2.0));
+        vec3 horizonWarm = vec3(1.0, 0.43, 0.20) * warmBand * (0.18 + 0.72 * (1.0 - smoothstep(-0.12, 0.22, sunElevation)));
+        vec3 colour = blueSky * transmittance + vec3(0.42,0.58,0.78) * horizon * 0.34;
+        colour += warmSun * sunGlow * (0.25 + 0.75 * horizon);
+        colour += horizonWarm;
+        colour += vec3(1.0,0.72,0.43) * sunGlow * 1.6;
+        colour = pow(max(colour, vec3(0.0)), vec3(0.92));
+        gl_FragColor = vec4(colour, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(480, 48, 24), skyMaterial);
+  scene.add(skyDome);
+  const sunDiscMaterial = new THREE.MeshBasicMaterial({ color: 0xffd5a1, fog: false });
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(5.5, 24, 16), sunDiscMaterial);
+  sunDisc.position.set(38, -12, -310);
+  scene.add(sunDisc);
   // Lightweight studio-like environment map: gives PBR clearcoat real highlights
   // without a costly real-time cube-camera render.
   const envCanvas=document.createElement("canvas");
@@ -1599,6 +1644,36 @@ try {
 
   let speed = 0;
   let elapsed = 0;
+  let sunriseProgress = 0;
+  const sunriseDuration = 210; // seconds of active race time from pre-dawn to sunrise
+  const sunriseStartElevation = -0.035;
+  const sunriseEndElevation = 0.24;
+  const sunriseForward = new THREE.Vector3(0.08, 0, -1).normalize();
+  function updateSunrise(dt) {
+    if (nightMode || paused) return;
+    sunriseProgress = Math.min(1, sunriseProgress + dt / sunriseDuration);
+    const eased = sunriseProgress * sunriseProgress * (3 - 2 * sunriseProgress);
+    const elevation = THREE.MathUtils.lerp(sunriseStartElevation, sunriseEndElevation, eased);
+    const azimuth = 0.08 + Math.sin(sunriseProgress * Math.PI) * 0.035;
+    const horizontal = Math.sqrt(Math.max(0, 1 - elevation * elevation));
+    const direction = new THREE.Vector3(Math.sin(azimuth) * horizontal, elevation, -Math.cos(azimuth) * horizontal).normalize();
+    skyUniforms.sunDirection.value.copy(direction);
+    skyUniforms.sunElevation.value = elevation;
+    skyUniforms.sunAzimuth.value = azimuth;
+    sun.position.copy(direction).multiplyScalar(310);
+    sun.intensity = THREE.MathUtils.lerp(0.28, 2.05, eased);
+    sun.color.setHSL(0.095 - eased * 0.012, 0.72, 0.68 + eased * 0.08);
+    sunDisc.position.copy(direction).multiplyScalar(310);
+    sunDisc.scale.setScalar(0.78 + eased * 0.22);
+    const haze = new THREE.Color(0x9ab9cb).lerp(new THREE.Color(0x84a9c4), eased);
+    const warmHorizon = new THREE.Color(0xd28a62).lerp(new THREE.Color(0x9bbbd0), eased);
+    scene.fog.color.copy(haze.clone().lerp(warmHorizon, 0.12 * (1 - eased)));
+    skyHemisphere.color.set(0x86b9ee).lerp(new THREE.Color(0xb9d9f4), eased);
+    skyHemisphere.groundColor.set(0x394b5a).lerp(new THREE.Color(0x687b80), eased);
+    coolFill.color.set(0x91c5ff).lerp(new THREE.Color(0xb5d8ff), eased);
+    warmRim.color.set(0xffa56d).lerp(new THREE.Color(0xffd0a0), eased);
+  }
+
   let collisionCooldown = 0;
   let distanceKm = 0;
   let overtakes = 0;
@@ -1612,13 +1687,13 @@ try {
     nightMode = !nightMode;
     player.userData.headlamps.forEach(light=>light.intensity=nightMode?3.2:0);
     player.userData.cabinGlow.intensity=nightMode?0.35:0;
-    sun.intensity=nightMode?0.28:2.1;
+    sun.intensity=nightMode?0.28:Math.max(0.18, 0.35 + skyUniforms.sunElevation.value * 3.2);
     nightAmbient.visible=nightMode;
     lampPosts.forEach(light=>light.intensity=nightMode?1.6:0);
     skyDome.visible=!nightMode;
     sunDisc.visible=!nightMode;
-    scene.background.set(nightMode ? 0x101a32 : 0x9bb6c0);
-    scene.fog.color.set(nightMode ? 0x101a32 : 0x9bb6c0);
+    scene.background.set(nightMode ? 0x101a32 : 0x5e87a8);
+    scene.fog.color.set(nightMode ? 0x101a32 : 0x91b4c8);
     weatherButton.textContent = nightMode ? "وضع النهار" : "ليل / نهار";
   });
 
@@ -1803,6 +1878,7 @@ try {
       return;
     }
     elapsed += dt;
+    updateSunrise(dt);
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
     const accelerating = keys.has("arrowup") || keys.has("w");
