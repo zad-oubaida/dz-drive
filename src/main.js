@@ -249,7 +249,7 @@ try {
   const roadPositions = [];
   const roadUvs = [];
   const roadIndices = [];
-  const roadStart = 82, roadEnd = -422, roadStep = 4;
+  const roadStart = 82, roadEnd = -1800, roadStep = 4;
   let roadRow = 0;
   for (let z = roadStart; z >= roadEnd; z -= roadStep, roadRow++) {
     const center = roadCenterX(z);
@@ -416,7 +416,7 @@ try {
   const roadside = [];
   const railSegments = [];
   const roadEdges = [];
-  for (let z = 78; z > -420; z -= 8) {
+  for (let z = 78; z > -1800; z -= 8) {
     for (const side of [-1, 1]) {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 8.2), lanePaint);
       edge.position.set(roadCenterX(z) + side * 8.35, 0.03, z - 4);
@@ -433,7 +433,7 @@ try {
   const reflectorWhite = new THREE.MeshStandardMaterial({color:0xf1eee0,emissive:0x77736a,emissiveIntensity:0.22,roughness:0.28,metalness:0.08});
   const reflectorRed = new THREE.MeshStandardMaterial({color:0xb52d24,emissive:0x5a100c,emissiveIntensity:0.2,roughness:0.3});
   for (const side of [-1, 1]) {
-    for (let z = 45; z > -430; z -= 24) {
+    for (let z = 45; z > -1800; z -= 24) {
       const post = new THREE.Group();
       const stem = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.9,0.13),material(0xd2d0c4,0.72));
       stem.position.y=0.45;post.add(stem);
@@ -1862,17 +1862,13 @@ try {
     const playerSpeed = speed / 3.6;
 
     if (!freeRoam) {
+    // Fixed-world driving: road mesh, lane markings, potholes, barriers and buildings
+    // stay at their world coordinates while the player advances along the road.
+    // Only visibility/LOD changes with distance; never scroll the road underneath the car.
     for (const mark of laneMarks) {
-      mark.position.z += playerSpeed * dt;
-      if (mark.position.z > 32) mark.position.z -= 490;
-      mark.position.x = roadCenterX(mark.position.z) + mark.userData.roadOffset;
-      mark.rotation.y = roadYaw(mark.position.z);
+      mark.visible = Math.abs(mark.position.z - player.position.z) <= STREAM_NEAR;
     }
     for (const pit of potholes) {
-      pit.position.z += playerSpeed * dt;
-      if (pit.position.z > 32) pit.position.z -= 490;
-      pit.position.x = roadCenterX(pit.position.z) + pit.userData.roadOffset;
-      pit.rotation.y = roadYaw(pit.position.z);
       pit.visible = Math.abs(pit.position.z - player.position.z) <= STREAM_NEAR;
       pit.userData.hitCooldown = Math.max(0, (pit.userData.hitCooldown || 0) - dt);
       const longitudinalHit = Math.abs(pit.position.z - player.position.z) < 1.65;
@@ -1886,28 +1882,15 @@ try {
       }
     }
     for (const edge of roadEdges) {
-      edge.position.z += playerSpeed * dt;
-      if (edge.position.z > 32) edge.position.z -= 490;
-      edge.position.x = roadCenterX(edge.position.z) + edge.userData.roadOffset;
-      edge.rotation.y = roadYaw(edge.position.z);
       edge.visible = Math.abs(edge.position.z - player.position.z) <= STREAM_FAR;
     }
     for (const post of roadside) {
-      post.position.z += playerSpeed * dt;
-      if (post.position.z > 32) post.position.z -= 490;
-      post.position.x = roadCenterX(post.position.z) + post.userData.roadOffset;
-      post.rotation.y = roadYaw(post.position.z);
       post.visible = Math.abs(post.position.z - player.position.z) <= STREAM_FAR;
     }
     for (const rail of railSegments) {
-      rail.z += playerSpeed * dt;
-      if (rail.z > 32) rail.z -= 490;
-      rail.mesh.position.z = rail.z;
-      rail.mesh.position.x = roadCenterX(rail.z) + rail.side * 9.1;
-      rail.mesh.rotation.y = roadYaw(rail.z);
       rail.mesh.visible = Math.abs(rail.z - player.position.z) <= STREAM_FAR;
     }
-    // Buildings, palms and signs are fixed in world space; only LOD changes with distance.
+    // Buildings, palms, signs and all road furniture remain fixed in world space.
     for (const item of scenery) {
       applyDistanceLod(item, Math.abs(item.position.z - player.position.z), STREAM_FAR, STREAM_NEAR);
     }
