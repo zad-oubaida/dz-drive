@@ -1575,10 +1575,12 @@ try {
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
     const gearTorque=THREE.MathUtils.clamp((engineRpm/4200)*(gearRatios[currentGear]/gearRatios[1]),0.18,1.18)*gearEfficiency;
-    speed+=(accelerating?38*gearTorque:-12)*dt;
-    if(nitroActive&&!clutchPedal)speed+=72*dt;
-    if (braking) speed -= 55 * dt;
-    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);
+    // Stronger throttle response and a higher cruising ceiling make acceleration
+    // feel immediate without changing steering, traffic, or collision timing.
+    speed+=(accelerating?58*gearTorque:-8)*dt;
+    if(nitroActive&&!clutchPedal)speed+=92*dt;
+    if (braking) speed -= 62 * dt;
+    speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 265 : 220);
     distanceKm += (speed / 3.6) * dt / 1000;
     distanceLabel.textContent = distanceKm.toFixed(2);
     boostFill.style.width = `${boost}%`;
