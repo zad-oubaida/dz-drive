@@ -569,6 +569,48 @@ try {
   fuelStation.rotation.y = roadYaw(-245);
   scene.add(fuelStation); scenery.push(fuelStation);
 
+  // Warm architectural lighting: staged facade strips followed by lanterns and domes.
+  const buildingLightSystems = [];
+  let buildingLightProgress = 0;
+  let buildingLightsEnabled = false;
+  const warm2700K = new THREE.Color(0xffc58a);
+  function addBuildingLightSystem(group, width, height, depth, frontSign = 1) {
+    const strips = [];
+    for (let level = 0; level < 3; level++) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.78, 0.075, 0.055),
+        new THREE.MeshStandardMaterial({ color: 0x3b2b1c, emissive: warm2700K, emissiveIntensity: 0 })
+      );
+      strip.position.set(0, 0.55 + (height - 1.05) * level / 2, frontSign * (depth / 2 + 0.075));
+      group.add(strip);
+      strips.push(strip);
+    }
+    const spill = new THREE.PointLight(warm2700K, 0, Math.max(5, width * 1.5), 2);
+    spill.position.set(0, height * 0.48, frontSign * (depth / 2 + 0.8));
+    group.add(spill);
+    const system = { strips, spill, height };
+    buildingLightSystems.push(system);
+    return system;
+  }
+  function updateBuildingLights(dt) {
+    if (!buildingLightsEnabled) {
+      for (const system of buildingLightSystems) {
+        for (const strip of system.strips) strip.material.emissiveIntensity = 0;
+        system.spill.intensity = 0;
+      }
+      return;
+    }
+    buildingLightProgress = Math.min(2.0, buildingLightProgress + dt);
+    for (const system of buildingLightSystems) {
+      system.strips.forEach((strip, index) => {
+        const start = index * 0.4;
+        const t = THREE.MathUtils.clamp((buildingLightProgress - start) / 0.4, 0, 1);
+        strip.material.emissiveIntensity = 2.2 * t;
+      });
+      system.spill.intensity = buildingLightProgress > 0.15 ? 0.7 * THREE.MathUtils.clamp(buildingLightProgress / 1.2, 0, 1) : 0;
+    }
+  }
+
   function addRoadsideBuilding(side, z, variant = 0) {
     const building = new THREE.Group();
     const width = 6.5 + (variant % 3) * 1.1;
@@ -630,6 +672,7 @@ try {
     building.position.set(roadCenterX(z) + localX, 0, z);
     building.userData.roadOffset = localX;
     building.userData.isBuilding = true;
+    addBuildingLightSystem(building, width, height, depth, side < 0 ? 1 : -1);
     scene.add(building);
     scenery.push(building);
   }
@@ -1469,6 +1512,7 @@ try {
         const win = new THREE.Mesh(new THREE.BoxGeometry(1.4,1.45,0.08),windowMat);
         win.position.set(wx,Math.min(h*0.65,h-1),d/2+0.05); building.add(win);
       }
+      addBuildingLightSystem(building, w, h, d, 1);
       building.position.set(x,0,z); freeWorld.add(building);
     }
   }
@@ -1484,8 +1528,23 @@ try {
   prayerHall.position.set(0,6.2,0); prayerHall.castShadow=true; prayerHall.receiveShadow=true; mosque.add(prayerHall);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(36,0.7,27),mosqueTrim);
   roof.position.set(0,12.55,0); mosque.add(roof);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(8,24,16,0,Math.PI*2,0,Math.PI/2),mosqueStone);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(8,24,16,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshStandardMaterial({ color: 0xe7e1d2, roughness: 0.82, emissive: warm2700K, emissiveIntensity: 0 }));
   dome.scale.y=0.82; dome.position.set(0,12.8,0); mosque.add(dome);
+  const mosqueStrips = [];
+  for (let level=0; level<3; level++) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(30,0.11,0.09),
+      new THREE.MeshStandardMaterial({ color: 0x3b2b1c, emissive: warm2700K, emissiveIntensity: 0 }));
+    strip.position.set(0,2.0+level*4.3,12.62);
+    mosque.add(strip); mosqueStrips.push(strip);
+  }
+  const mosqueLantern = new THREE.Mesh(new THREE.SphereGeometry(0.48,12,8),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a6, emissive: warm2700K, emissiveIntensity: 0 }));
+  mosqueLantern.position.set(23,40.1,0); minaret.add(mosqueLantern);
+  const mosqueLanternLight = new THREE.PointLight(warm2700K,0,12,2);
+  mosqueLanternLight.position.copy(mosqueLantern.position); minaret.add(mosqueLanternLight);
+  const mosqueDomeLight = new THREE.PointLight(warm2700K,0,19,2);
+  mosqueDomeLight.position.set(0,15.0,0); mosque.add(mosqueDomeLight);
   const domeCrescent = new THREE.Mesh(new THREE.ConeGeometry(0.45,2.4,8),mosqueTrim);
   domeCrescent.position.set(0,20.1,0); mosque.add(domeCrescent);
   for(let side=-1;side<=1;side+=2){
@@ -1508,6 +1567,7 @@ try {
   minaret.position.set(23,0,-146); mosque.add(minaret);
   mosque.position.set(0,terrainHeight(0,-146),-146);
   freeWorld.add(mosque);
+  const mosqueLighting = { strips: mosqueStrips, lantern: mosqueLantern, lanternLight: mosqueLanternLight, dome, domeLight: mosqueDomeLight };
   // Wide access boulevard, dashed centre markings and pale Algerian-style kerbs.
   const accessRoad = new THREE.Mesh(new THREE.PlaneGeometry(15,42),worldRoadMat);
   accessRoad.rotation.x=-Math.PI/2; accessRoad.position.set(0,0.035,-133); freeWorld.add(accessRoad);
@@ -1685,6 +1745,8 @@ try {
   });
   weatherButton.addEventListener("click", () => {
     nightMode = !nightMode;
+    buildingLightsEnabled = nightMode;
+    buildingLightProgress = 0;
     player.userData.headlamps.forEach(light=>light.intensity=nightMode?3.2:0);
     player.userData.cabinGlow.intensity=nightMode?0.35:0;
     sun.intensity=nightMode?0.28:Math.max(0.18, 0.35 + skyUniforms.sunElevation.value * 3.2);
@@ -1879,6 +1941,15 @@ try {
     }
     elapsed += dt;
     updateSunrise(dt);
+    updateBuildingLights(dt);
+    const facadeT = buildingLightsEnabled ? buildingLightProgress : 0;
+    mosqueLighting.strips.forEach((strip,index) => {
+      strip.material.emissiveIntensity = 2.4 * THREE.MathUtils.clamp((facadeT-index*0.4)/0.4,0,1);
+    });
+    mosqueLighting.lantern.material.emissiveIntensity = buildingLightsEnabled ? 2.8 * THREE.MathUtils.clamp((facadeT-1.2)/0.25,0,1) : 0;
+    mosqueLighting.lanternLight.intensity = buildingLightsEnabled ? 1.1 * THREE.MathUtils.clamp((facadeT-1.2)/0.25,0,1) : 0;
+    mosqueLighting.dome.material.emissiveIntensity = buildingLightsEnabled ? 0.55 * THREE.MathUtils.clamp((facadeT-1.5)/0.35,0,1) : 0;
+    mosqueLighting.domeLight.intensity = buildingLightsEnabled ? 1.5 * THREE.MathUtils.clamp((facadeT-1.5)/0.35,0,1) : 0;
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
     const accelerating = keys.has("arrowup") || keys.has("w");
