@@ -202,11 +202,18 @@ try {
   const roadNormalTexture = new THREE.CanvasTexture(normalCanvas);
   roadNormalTexture.wrapS = roadNormalTexture.wrapT = THREE.RepeatWrapping;
   roadNormalTexture.repeat.set(2, 24);
+  const metalnessTexture = heightTexture.clone();
+  metalnessTexture.needsUpdate = true;
+  metalnessTexture.repeat.set(2, 24);
+  metalnessTexture.colorSpace = THREE.NoColorSpace;
   asphalt.bumpMap = heightTexture;
   asphalt.bumpScale = 0.035;
   asphalt.roughnessMap = roughnessTexture;
   asphalt.normalMap = roadNormalTexture;
   asphalt.normalScale.set(0.22, 0.22);
+  asphalt.metalnessMap = metalnessTexture;
+  asphalt.metalness = 0.045;
+  asphalt.envMapIntensity = 0.72;
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
   // Curved highway centerline; roadYaw aligns markings and barriers to its tangent.
   // Wider S-bends: a stronger primary curve plus a shorter secondary wave creates visible, smooth highway turns.
@@ -552,7 +559,7 @@ try {
   // GPU-instanced procedural city blocks: 180 buildings in five draw calls.
   const cityGeometry=new THREE.BoxGeometry(1,1,1);
   const cityColors=[0xc9b99e,0xd8cbb5,0xb7b6aa,0xd0c2a9,0xb8c6c4];
-  const cityMeshes=cityColors.map(color=>new THREE.InstancedMesh(cityGeometry,new THREE.MeshStandardMaterial({color,roughness:0.88,metalness:0.015}),36));
+  const cityMeshes=cityColors.map(color=>new THREE.InstancedMesh(cityGeometry,new THREE.MeshStandardMaterial({color,roughness:0.88,metalness:0.015,envMapIntensity:0.42}),36));
   const cityCounts=cityMeshes.map(()=>0), cityDummy=new THREE.Object3D();
   for(let i=0;i<180;i++){
     const side=i%2?1:-1,z=34-Math.floor(i/2)*4.65,offset=25+((i*17)%42);
@@ -562,8 +569,11 @@ try {
     cityDummy.scale.set(width,height,depth);cityDummy.updateMatrix();
     const group=i%cityMeshes.length,index=cityCounts[group]++;
     cityMeshes[group].setMatrixAt(index,cityDummy.matrix);
+    // Per-instance tint variation keeps repeated building geometry visually distinct.
+    const tint = 0.88 + ((i * 37) % 13) / 100;
+    cityMeshes[group].setColorAt(index,new THREE.Color(tint,tint * 0.985,tint * 0.955));
   }
-  for(let i=0;i<cityMeshes.length;i++){cityMeshes[i].count=cityCounts[i];cityMeshes[i].instanceMatrix.needsUpdate=true;cityMeshes[i].castShadow=true;cityMeshes[i].receiveShadow=true;scene.add(cityMeshes[i]);}
+  for(let i=0;i<cityMeshes.length;i++){cityMeshes[i].count=cityCounts[i];cityMeshes[i].instanceMatrix.needsUpdate=true;if(cityMeshes[i].instanceColor)cityMeshes[i].instanceColor.needsUpdate=true;cityMeshes[i].castShadow=true;cityMeshes[i].receiveShadow=true;scene.add(cityMeshes[i]);}
   // Repeated facade windows create lit interior depth cues.
   const cityWindows=new THREE.InstancedMesh(new THREE.BoxGeometry(0.72,0.92,0.045),new THREE.MeshStandardMaterial({color:0x536f79,roughness:0.22,metalness:0.18,emissive:0x17242a,emissiveIntensity:0.16}),360);
   let windowIndex=0;
@@ -610,7 +620,8 @@ try {
     shellGeometry.translate(0, 0.42, -(profile.length - 0.24) / 2);
     const body = new THREE.Mesh(shellGeometry, new THREE.MeshPhysicalMaterial({
       color, roughness: 0.24, metalness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.18,
-      roughnessMap: roughnessTexture, bumpMap: heightTexture, bumpScale: 0.012
+      roughnessMap: roughnessTexture, metalnessMap: metalnessTexture,
+      bumpMap: heightTexture, bumpScale: 0.012, envMapIntensity: 1.15
     }));
     body.castShadow = true;
     body.receiveShadow = true;
