@@ -1363,7 +1363,7 @@ try {
 
   const traffic = [];
   const algerianModels = ["Dacia Logan"];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 12; i++) {
     const lane = i % 3;
     const modelIndex = 0;
     // Empty transform group until the real Dacia GLB is ready: no primitive traffic cars.
@@ -1372,7 +1372,7 @@ try {
     car.visible = false;
     car.userData.wheels = [];
     car.userData.indicatorLights = [];
-    const trafficZ = -34 - Math.floor(i / 3) * 38 - (i % 3) * 13;
+    const trafficZ = -42 - Math.floor(i / 3) * 58 - (i % 3) * 9;
     car.position.set(roadCenterX(trafficZ) + lanes[lane], 0, trafficZ);
     car.userData.laneOffset = lanes[lane];
     car.userData.displayName = algerianModels[modelIndex];
@@ -1818,7 +1818,7 @@ try {
       car.userData.targetLane = lane;
       car.userData.speed = car.userData.cruiseSpeed;
       car.userData.changeCooldown = 1.5 + (i % 4);
-      const resetZ = -34 - Math.floor(i / 3) * 38 - (i % 3) * 13;
+      const resetZ = -42 - Math.floor(i / 3) * 58 - (i % 3) * 9;
       car.userData.laneOffset = lanes[lane];
       car.position.set(roadCenterX(resetZ) + lanes[lane], 0, resetZ);
     }
