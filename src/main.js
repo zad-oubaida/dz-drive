@@ -1072,6 +1072,9 @@ try {
     player.userData.indicatorLights = replacement.userData.indicatorLights;
     player.userData.headlamps = headlamps;
     player.userData.cabinGlow = cabinGlow;
+    // player.clear() removes the startup cockpit rig as well as the old car body.
+    // Reattach it so the driver remains present after the imported vehicle is applied.
+    if (driverRig && driverRig.parent !== player) player.add(driverRig);
     player.add(...headlamps, cabinGlow);
     if (importedPlayerModel) {
       player.remove(importedPlayerModel);
@@ -1085,9 +1088,23 @@ try {
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
         if (request !== importedModelRequest || selectedModelIndex !== 2) return;
         const model = prepareLoganModel(gltf.scene);
-        // Keep the imported body in the same forward (+Z) convention as game cars.
+        // Keep imported GLB meshes inside the render frustum and retain authored PBR materials.
+        model.traverse((node) => {
+          if (!node.isMesh) return;
+          node.frustumCulled = false;
+          node.castShadow = false;
+          node.receiveShadow = true;
+          if (Array.isArray(node.material)) {
+            node.material.forEach((mat) => { if (mat) mat.needsUpdate = true; });
+          } else if (node.material) {
+            node.material.needsUpdate = true;
+          }
+        });
+        // Isolate the imported asset transform from steering and suspension transforms.
         const normalized = new THREE.Group();
+        normalized.name = "Dacia Logan GLB vehicle body";
         normalized.add(model);
+        normalized.position.set(0, 0, 0);
         normalized.rotation.y = 0;
         player.add(normalized);
         importedPlayerModel = normalized;
