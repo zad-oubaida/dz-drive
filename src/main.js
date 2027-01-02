@@ -1242,6 +1242,46 @@ try {
   const worldRoadMat = new THREE.MeshStandardMaterial({ color: 0x343a3b, roughness: 0.94 });
   const sidewalkMat = material(0xb9b5a9, 0.95);
   const houseMats = [0xd8c7aa, 0xcbb89c, 0xe0d6c3, 0xbcae98].map(c => material(c, 0.9));
+
+  // Algiers coastal heightmap: gently rolling Sahel terrain, a low coastal plain,
+  // and a flattened urban corridor so roads, buildings and the mosque sit correctly.
+  const terrainGeometry = new THREE.BufferGeometry();
+  const terrainPositions = [], terrainColors = [], terrainIndices = [];
+  const terrainSize = 440, terrainSegments = 110;
+  const terrainHeight = (x,z) => {
+    const urban = Math.abs(x) < 82 && z < 38 && z > -158;
+    if (urban) return 0.015;
+    const coastSlope = THREE.MathUtils.clamp((x - 82) / 100, 0, 1);
+    const rolling = Math.sin(x * 0.047) * 1.15 + Math.cos(z * 0.038) * 0.85
+      + Math.sin((x + z) * 0.021) * 1.25;
+    const ridge = Math.max(0, 1 - Math.hypot(x + 112, z + 126) / 115) * 10;
+    return Math.max(-0.12, rolling * (1 - coastSlope * 0.55) + ridge - coastSlope * 1.8);
+  };
+  for (let iz=0; iz<=terrainSegments; iz++) {
+    const z = -terrainSize/2 + terrainSize * iz/terrainSegments;
+    for (let ix=0; ix<=terrainSegments; ix++) {
+      const x = -terrainSize/2 + terrainSize * ix/terrainSegments;
+      const y = terrainHeight(x,z);
+      terrainPositions.push(x,y,z);
+      const tint = THREE.MathUtils.clamp((y + 2) / 13, 0, 1);
+      const low = new THREE.Color(0x9a9b78), high = new THREE.Color(0x526b4d);
+      const color = low.lerp(high,tint);
+      terrainColors.push(color.r,color.g,color.b);
+      if (ix<terrainSegments && iz<terrainSegments) {
+        const a=iz*(terrainSegments+1)+ix, b=a+1, c=a+terrainSegments+1, d=c+1;
+        terrainIndices.push(a,c,b,b,c,d);
+      }
+    }
+  }
+  terrainGeometry.setAttribute("position",new THREE.Float32BufferAttribute(terrainPositions,3));
+  terrainGeometry.setAttribute("color",new THREE.Float32BufferAttribute(terrainColors,3));
+  terrainGeometry.setIndex(terrainIndices);
+  terrainGeometry.computeVertexNormals();
+  const terrainMesh = new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  terrainMesh.name = "Algiers coastal heightmap terrain";
+  terrainMesh.receiveShadow = true;
+  freeWorld.add(terrainMesh);
+
   const roadRects = [
     [0, -38, 18, 150], [0, 20, 150, 16], [-48, -58, 16, 100],
     [48, -58, 16, 100], [0, -112, 150, 16]
@@ -1274,6 +1314,50 @@ try {
       building.position.set(x,0,z); freeWorld.add(building);
     }
   }
+  // Great Mosque of Algiers-inspired landmark and access boulevard.
+  const mosque = new THREE.Group();
+  mosque.name = "Great Mosque of Algiers landmark";
+  const mosqueStone = material(0xe7e1d2,0.82);
+  const mosqueTrim = material(0xb69a69,0.58);
+  const mosqueGlass = new THREE.MeshStandardMaterial({color:0x527987,roughness:0.2,metalness:0.18});
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(62,0.22,52),material(0xb8b6aa,0.92));
+  plaza.position.y=0.14; mosque.add(plaza);
+  const prayerHall = new THREE.Mesh(new THREE.BoxGeometry(34,12,25),mosqueStone);
+  prayerHall.position.set(0,6.2,0); prayerHall.castShadow=true; prayerHall.receiveShadow=true; mosque.add(prayerHall);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(36,0.7,27),mosqueTrim);
+  roof.position.set(0,12.55,0); mosque.add(roof);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(8,24,16,0,Math.PI*2,0,Math.PI/2),mosqueStone);
+  dome.scale.y=0.82; dome.position.set(0,12.8,0); mosque.add(dome);
+  const domeCrescent = new THREE.Mesh(new THREE.ConeGeometry(0.45,2.4,8),mosqueTrim);
+  domeCrescent.position.set(0,20.1,0); mosque.add(domeCrescent);
+  for(let side=-1;side<=1;side+=2){
+    for(let col=-2;col<=2;col++){
+      const window = new THREE.Mesh(new THREE.BoxGeometry(2.1,4.2,0.16),mosqueGlass);
+      window.position.set(col*5.8,7,side*12.62); mosque.add(window);
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,0.18,16,1,false,0,Math.PI),mosqueTrim);
+      arch.rotation.x= Math.PI/2; arch.position.set(col*5.8,9.15,side*12.7); mosque.add(arch);
+    }
+  }
+  const minaret = new THREE.Group();
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(5.2,36,5.2),mosqueStone);
+  tower.position.y=18; minaret.add(tower);
+  for(let level=1;level<=4;level++){
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(6.1,0.55,6.1),mosqueTrim);
+    balcony.position.y=level*7.2; minaret.add(balcony);
+  }
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5,7,4),mosqueTrim);
+  spire.position.y=39.5; minaret.add(spire);
+  minaret.position.set(23,0,-146); mosque.add(minaret);
+  mosque.position.set(0,terrainHeight(0,-146),-146);
+  freeWorld.add(mosque);
+  // Wide access boulevard, dashed centre markings and pale Algerian-style kerbs.
+  const accessRoad = new THREE.Mesh(new THREE.PlaneGeometry(15,42),worldRoadMat);
+  accessRoad.rotation.x=-Math.PI/2; accessRoad.position.set(0,0.035,-133); freeWorld.add(accessRoad);
+  for(const side of [-1,1]){
+    const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.18,42),sidewalkMat);
+    kerb.position.set(side*7.8,0.11,-133); freeWorld.add(kerb);
+  }
+
   // Coastal water and distant green hills frame the first explorable zone.
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(220,180), new THREE.MeshStandardMaterial({color:0x287f9b,roughness:0.28,metalness:0.12}));
   sea.rotation.x=-Math.PI/2; sea.position.set(145,-0.05,-65); freeWorld.add(sea);
