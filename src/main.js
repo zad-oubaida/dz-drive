@@ -1272,6 +1272,9 @@ try {
     }
     player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
+    // Preserve rear lamp material references when the procedural shell is replaced by the Logan GLB.
+    player.userData.brakeLightMaterials = replacement.userData.brakeLightMaterials || [];
+    player.userData.reverseLightMaterials = replacement.userData.reverseLightMaterials || [];
     player.userData.headlamps = headlamps;
     player.userData.cabinGlow = cabinGlow;
     // player.clear() removes the startup cockpit rig as well as the old car body.
@@ -2081,6 +2084,9 @@ try {
     player.userData.suspensionOffset += player.userData.suspensionVelocity * dt;
     player.position.y = player.userData.suspensionOffset;
     player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
+    // Longitudinal weight transfer: nose dips under braking and lifts slightly under power.
+    const pitchTarget = braking ? 0.032 : (accelerating && !clutchPedal ? -0.012 : 0);
+    player.rotation.x = THREE.MathUtils.damp(player.rotation.x, pitchTarget, 5.5, dt);
     for (const wheel of player.userData.wheels) {
       wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
       wheel.mesh.rotation.y = wheel.front ? -(player.userData.steeringAngle || 0) * 0.72 : 0;
