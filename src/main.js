@@ -1071,14 +1071,22 @@ try {
     // overlapping the imported GLB body.
     const replacementParts = [...replacement.children];
     player.clear();
-    for (const child of replacementParts) player.add(child);
-    player.userData.wheels = replacement.userData.wheels;
+    const useImportedLogan = selectedModelIndex === 2;
+    // Do not add the procedural placeholder at all for the Logan. This prevents
+    // blue box-like body, roof, cabin and wheel meshes from showing through/around the GLB.
+    if (!useImportedLogan) {
+      for (const child of replacementParts) player.add(child);
+    } else {
+      for (const lamp of replacement.userData.indicatorLights || []) player.add(lamp);
+    }
+    player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
     player.userData.headlamps = headlamps;
     player.userData.cabinGlow = cabinGlow;
     // player.clear() removes the startup cockpit rig as well as the old car body.
     // Reattach it so the driver remains present after the imported vehicle is applied.
-    if (driverRig && driverRig.parent !== player) player.add(driverRig);
+    if (!useImportedLogan && driverRig && driverRig.parent !== player) player.add(driverRig);
+    if (useImportedLogan && driverRig && driverRig.parent === player) player.remove(driverRig);
     player.add(...headlamps, cabinGlow);
     if (importedPlayerModel) {
       player.remove(importedPlayerModel);
@@ -1123,6 +1131,14 @@ try {
         statusLabel.textContent = "تم تحميل نموذج Dacia Logan GLB الحقيقي";
       }, undefined, (error) => {
         console.error("Dacia Logan GLB load failed:", error);
+        // Restore the procedural fallback only when the real GLB cannot be loaded.
+        if (request === importedModelRequest && selectedModelIndex === 2) {
+          for (const child of replacementParts) {
+            if (child.parent !== player) player.add(child);
+          }
+          player.userData.wheels = replacement.userData.wheels;
+          if (driverRig && driverRig.parent !== player) player.add(driverRig);
+        }
         statusLabel.textContent = "تعذر تحميل نموذج Dacia Logan؛ تم الإبقاء على النموذج الاحتياطي";
       });
     }
