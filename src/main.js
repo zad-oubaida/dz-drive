@@ -920,7 +920,7 @@ try {
   // Showroom preview and selected vehicle model.
   const vehicleNames = ["Renault Symbol","Peugeot 208","Dacia Logan","Hyundai Accent","Volkswagen Golf","Peugeot 301","Renault Clio","Dacia Sandero","SUV","Compact hatchback"];
   const vehicleColors = [0x16734c,0xc7cbd0,0x243f79,0x9b3027,0x24282a,0xe5e3d8,0x174f3a,0x9a9da0,0x596b70,0xd5a52e];
-  let selectedModelIndex = 0;
+  let selectedModelIndex = 2; // Start with the imported Dacia Logan rather than the placeholder mesh.
   let garageOpen = false;
   let previewCar = makeCar(vehicleColors[0], false, 0);
   previewCar.position.set(0,0,0);
@@ -1104,6 +1104,8 @@ try {
       });
     }
   }
+  // Apply the selected real vehicle on initial game load, not only after opening the garage.
+  applySelectedVehicle();
   garageOpenButton.addEventListener("click", openGarage);
   document.querySelector("#garage-close").addEventListener("click", closeGarage);
   document.querySelector("#garage-prev").addEventListener("click", () => {
