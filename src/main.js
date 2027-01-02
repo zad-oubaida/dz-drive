@@ -583,6 +583,7 @@ try {
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
     const car = new THREE.Group();
+    const indicatorLights = [];
     const profiles = [
       { name: "Renault Symbol", width: 1.9, length: 3.9, cabinW: 1.48, cabinH: 0.67, cabinL: 1.85, cabinY: 1.34, hoodL: 1.12 },
       { name: "Peugeot 208", width: 1.84, length: 3.65, cabinW: 1.48, cabinH: 0.69, cabinL: 1.72, cabinY: 1.34, hoodL: 0.9 },
@@ -768,9 +769,10 @@ try {
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.065), tailMaterial);
       tail.position.set(x, 0.84, -profile.length / 2 - 0.04);
       car.add(tail);
-      const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), material(0xffa52d, 0.3));
+      const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), new THREE.MeshStandardMaterial({color:0xffa52d,emissive:0xff7a00,emissiveIntensity:0,roughness:0.25}));
       indicator.position.set(x + Math.sign(x) * 0.2, 0.88, profile.length / 2 + 0.05);
       car.add(indicator);
+      indicatorLights.push(indicator);
     }
     // Front/rear registration plates and grille slats.
     const plateMat = material(0xd9dedb, 0.48);
@@ -831,8 +833,8 @@ try {
     for(const side of [-1,1]){
       const wiper=new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.34,0.018,0.045),rubberMat);
       wiper.position.set(side*profile.cabinW*0.19,1.105,profile.cabinL*0.36);wiper.rotation.y=side*0.12;car.add(wiper);
-      const repeater=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.075,0.16),amberLens);
-      repeater.position.set(side*profile.width*0.505,0.91,0.78);car.add(repeater);
+      const repeater=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.075,0.16),new THREE.MeshStandardMaterial({color:0xffa52c,emissive:0xff7a00,emissiveIntensity:0,roughness:0.25}));
+      repeater.position.set(side*profile.width*0.505,0.91,0.78);car.add(repeater);indicatorLights.push(repeater);
       const sill=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.075,profile.length*0.48),rubberMat);
       sill.position.set(side*profile.width*0.49,0.48,-0.08);car.add(sill);
       const reflector=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.12,0.055),redReflector);
@@ -860,6 +862,15 @@ try {
       demister.position.set(0,profile.cabinY+0.08,-0.12-profile.cabinL*0.47+line*0.035);
       demister.rotation.x=0.18;car.add(demister);
     }
+    // Rear amber indicators are separate from the red brake/tail lamps.
+    for (const side of [-1,1]) {
+      const rearIndicator = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.11,0.07),new THREE.MeshStandardMaterial({color:0xffa52c,emissive:0xff7a00,emissiveIntensity:0,roughness:0.24}));
+      rearIndicator.position.set(side*profile.width*0.39,0.87,-profile.length/2-0.055);
+      car.add(rearIndicator);indicatorLights.push(rearIndicator);
+    }
+    car.userData.indicatorLights=indicatorLights;
+    car.userData.signalDirection=0;
+    car.userData.signalUntil=0;
     return car;
   }
 
@@ -1339,6 +1350,8 @@ try {
         .sort((a, b) => Math.abs(a - 1) - Math.abs(b - 1));
       if (choices.length) {
         car.userData.targetLane = choices[0];
+        car.userData.signalDirection = Math.sign(choices[0] - current);
+        car.userData.signalUntil = elapsed + 2.8;
         car.userData.speed = Math.min(car.userData.cruiseSpeed + 2.5, blocker.other.userData.speed + 5);
         car.userData.changeCooldown = 3.2;
       } else {
@@ -1507,6 +1520,21 @@ try {
       player.rotation.z = THREE.MathUtils.damp(player.rotation.z, bodyRoll, 5.2, dt);
     }
     const driverSteer = player.userData.steeringAngle || 0;
+    // Turn signals blink on the side the driver is steering toward.
+    const playerSignal = Math.abs(steering) > 0 ? Math.sign(steering) : 0;
+    player.userData.signalDirection = playerSignal;
+    player.userData.signalUntil = playerSignal ? elapsed + 0.18 : 0;
+    const blinkOn = Math.floor(elapsed * 2.8) % 2 === 0;
+    const updateIndicators = (vehicle, direction, active) => {
+      for (const lamp of vehicle.userData.indicatorLights || []) {
+        const side = Math.sign(lamp.position.x);
+        const selected = direction !== 0 && side === direction;
+        const lit = active && selected && blinkOn;
+        lamp.material.emissiveIntensity = lit ? 2.6 : 0;
+        lamp.material.color.setHex(lit ? 0xffc15b : 0x6f4a20);
+      }
+    };
+    updateIndicators(player, playerSignal, true);
     if(player.userData.driverHead) player.userData.driverHead.rotation.y=THREE.MathUtils.damp(player.userData.driverHead.rotation.y,-driverSteer*0.16,7,dt);
     if(player.userData.steeringWheel) player.userData.steeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.steeringWheel.rotation.z,-driverSteer*0.48,9,dt);
     // Damped collision yaw impulse; steering gradually regains authority after impact.
@@ -1581,6 +1609,8 @@ try {
 
     for (const car of traffic) {
       car.userData.changeCooldown -= dt;
+      if (car.userData.signalUntil < elapsed) car.userData.signalDirection = 0;
+      updateIndicators(car, car.userData.signalDirection || 0, true);
       if (car.userData.changeCooldown <= 0) {
         chooseLane(car);
         car.userData.changeCooldown = 1.2;
