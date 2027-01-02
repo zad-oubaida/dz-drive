@@ -29,7 +29,13 @@ try {
   camera.position.set(0, 6.5, 12);
   camera.lookAt(0, 0.8, -8);
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false, depth: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.0));
+  // Adaptive internal resolution for integrated GPUs (e.g. Radeon Vega).
+  // CSS size stays native; only the render buffer scales to protect frame time.
+  let renderScale = Math.min(devicePixelRatio || 1, 0.88);
+  let fpsSampleTime = 0;
+  let fpsSampleFrames = 0;
+  let lastResolutionChange = 0;
+  renderer.setPixelRatio(renderScale);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1943,6 +1949,26 @@ try {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.04);
+    // Smoothly trade pixel count for stable frame pacing; never resize every frame.
+    fpsSampleTime += dt;
+    fpsSampleFrames++;
+    if (fpsSampleTime >= 1.25) {
+      const sampledFps = fpsSampleFrames / fpsSampleTime;
+      const now = elapsed;
+      if (now - lastResolutionChange > 2.5) {
+        let nextScale = renderScale;
+        if (sampledFps < 42) nextScale = Math.max(0.62, renderScale - 0.08);
+        else if (sampledFps > 57) nextScale = Math.min(Math.min(devicePixelRatio || 1, 1), 0.96, renderScale + 0.04);
+        if (Math.abs(nextScale - renderScale) >= 0.035) {
+          renderScale = nextScale;
+          renderer.setPixelRatio(renderScale);
+          renderer.setSize(innerWidth, innerHeight);
+          lastResolutionChange = now;
+        }
+      }
+      fpsSampleTime = 0;
+      fpsSampleFrames = 0;
+    }
     if (garageOpen) {
       if(previewCar)previewCar.rotation.y+=dt*0.12;
         renderFrame();
@@ -2247,8 +2273,8 @@ try {
   addEventListener("resize", () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth,innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.0));
+    renderer.setPixelRatio(renderScale);
+    renderer.setSize(innerWidth, innerHeight);
   });
   addEventListener("error", event => {
     errorLabel.textContent = "خطأ أثناء تشغيل اللعبة: " + (event.message || "خطأ JavaScript غير معروف");
