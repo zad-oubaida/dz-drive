@@ -23,17 +23,17 @@ try {
   let nightMode = false;
   let hoodCamera = false;
 
-  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.2, 420);
   camera.position.set(0, 6.5, 12);
   camera.lookAt(0, 0.8, -8);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false, depth: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.0));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.type = THREE.BasicShadowMap;
   root.prepend(renderer.domElement);
   // Stable direct renderer: external post-processing modules are intentionally
   // disabled until the base scene is confirmed visible on the target browser.
@@ -53,8 +53,8 @@ try {
   scene.add(warmRim);
   const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
   sun.position.set(-42, 62, 28);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = false;
+  sun.shadow.mapSize.set(512, 512);
   sun.shadow.radius = 3.2;
   sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
   sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
@@ -1662,19 +1662,21 @@ try {
       camera.position.set(player.position.x, 2.15, player.position.z + 0.25);
       camera.lookAt(player.position.x, 1.65, player.position.z - 22);
     } else {
-      const chaseYaw = roadYaw(player.position.z);
+      const chaseYaw = freeRoam ? heading : roadYaw(player.position.z);
+      const forwardX = Math.sin(chaseYaw);
+      const forwardZ = -Math.cos(chaseYaw);
       const chaseTarget = new THREE.Vector3(
-        player.position.x - Math.sin(chaseYaw) * 10.5,
-        6.1,
-        player.position.z + Math.cos(chaseYaw) * 15.5
+        player.position.x - forwardX * 11.5,
+        player.position.y + 4.8,
+        player.position.z - forwardZ * 11.5
       );
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, chaseTarget.x, 3.8, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, chaseTarget.y, 3.8, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, chaseTarget.z, 3.8, dt);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, chaseTarget.x, 5.2, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, chaseTarget.y, 5.2, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, chaseTarget.z, 5.2, dt);
       camera.lookAt(
-        player.position.x + Math.sin(chaseYaw) * 2.2,
-        1.05,
-        player.position.z - 17
+        player.position.x + forwardX * 10,
+        player.position.y + 1.15,
+        player.position.z + forwardZ * 10
       );
     }
     statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
@@ -1688,7 +1690,7 @@ try {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.0));
   });
   addEventListener("error", event => {
     errorLabel.textContent = "خطأ أثناء تشغيل اللعبة: " + (event.message || "خطأ JavaScript غير معروف");
