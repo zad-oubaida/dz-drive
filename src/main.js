@@ -690,31 +690,74 @@ try {
     }
   }
 
-  // GPU-instanced procedural city blocks: 180 buildings in five draw calls.
-  const cityGeometry=new THREE.BoxGeometry(1,1,1);
-  const cityColors=[0xc9b99e,0xd8cbb5,0xb7b6aa,0xd0c2a9,0xb8c6c4];
-  const cityMeshes=cityColors.map(color=>new THREE.InstancedMesh(cityGeometry,new THREE.MeshStandardMaterial({color,roughness:0.88,metalness:0.015,envMapIntensity:0.42}),36));
-  const cityCounts=cityMeshes.map(()=>0), cityDummy=new THREE.Object3D();
-  for(let i=0;i<180;i++){
-    const side=i%2?1:-1,z=34-Math.floor(i/2)*4.65,offset=25+((i*17)%42);
-    const width=5+((i*7)%8),depth=5+((i*11)%9),height=4+((i*13)%19);
-    cityDummy.position.set(roadCenterX(z)+side*offset,height/2,z);
-    cityDummy.rotation.set(0,roadYaw(z)+((i%5)-2)*0.08,0);
-    cityDummy.scale.set(width,height,depth);cityDummy.updateMatrix();
-    const group=i%cityMeshes.length,index=cityCounts[group]++;
-    cityMeshes[group].setMatrixAt(index,cityDummy.matrix);
-    // Per-instance tint variation keeps repeated building geometry visually distinct.
-    const tint = 0.88 + ((i * 37) % 13) / 100;
-    cityMeshes[group].setColorAt(index,new THREE.Color(tint,tint * 0.985,tint * 0.955));
+  // Detailed Algerian urban frontage: varied mid-rise buildings with real facade
+  // articulation instead of repeated featureless cube silhouettes.
+  const cityBuildingMaterials = [
+    material(0xd8c9b1,0.9), material(0xc6bba8,0.92),
+    material(0xe0d5c2,0.9), material(0xb9b6aa,0.92),
+    material(0xd2c1a8,0.9)
+  ];
+  const cityWindowMat = new THREE.MeshStandardMaterial({
+    color:0x38545f,roughness:0.24,metalness:0.12,
+    emissive:0x17272e,emissiveIntensity:0.12
+  });
+  const balconyMat = material(0x777b78,0.72);
+  const cityRoofMat = material(0x8b8172,0.88);
+  function addDetailedCityBuilding(index) {
+    const side = index % 2 ? 1 : -1;
+    const z = 34 - Math.floor(index / 2) * 4.65;
+    const offset = 25 + ((index * 17) % 42);
+    const width = 7.2 + ((index * 7) % 6);
+    const depth = 7.0 + ((index * 11) % 5);
+    const floors = 2 + (index * 3 % 5);
+    const floorHeight = 2.75;
+    const height = floors * floorHeight + 0.45;
+    const building = new THREE.Group();
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(width,height,depth),
+      cityBuildingMaterials[index % cityBuildingMaterials.length]
+    );
+    wall.position.y = height / 2;
+    wall.castShadow = true; wall.receiveShadow = true;
+    building.add(wall);
+    // Recessed-looking window panels, lintels and balcony slabs on each storey.
+    for (let floor = 0; floor < floors; floor++) {
+      const y = 1.05 + floor * floorHeight;
+      for (const x of [-width * 0.29, 0, width * 0.29]) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.12,1.42,0.075),cityWindowMat);
+        win.position.set(x,y,depth/2+0.045); building.add(win);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.28,0.10,0.16),cityRoofMat);
+        sill.position.set(x,y-0.78,depth/2+0.08); building.add(sill);
+        if ((index + floor + Math.round((x+width)*3)) % 3 === 0) {
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(1.65,0.13,0.72),balconyMat);
+          slab.position.set(x,y-0.82,depth/2+0.36); building.add(slab);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(1.65,0.42,0.055),balconyMat);
+          rail.position.set(x,y-0.53,depth/2+0.69); building.add(rail);
+        }
+      }
+      // Side windows make the blocks read as complete buildings from oblique views.
+      for (const sideZ of [-1,1]) {
+        const sideWindow = new THREE.Mesh(new THREE.BoxGeometry(0.075,1.2,0.95),cityWindowMat);
+        sideWindow.position.set(sideZ*(width/2+0.045),y,0);
+        building.add(sideWindow);
+      }
+    }
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(width+0.34,0.34,depth+0.34),cityRoofMat);
+    parapet.position.y = height+0.12; building.add(parapet);
+    const rooftopRoom = new THREE.Mesh(new THREE.BoxGeometry(width*0.34,1.0,depth*0.38),cityBuildingMaterials[(index+2)%cityBuildingMaterials.length]);
+    rooftopRoom.position.set(width*0.18,height+0.78,-depth*0.12); building.add(rooftopRoom);
+    // Ground-floor shopfront, entrance and sign band.
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(width*0.72,1.75,0.09),cityWindowMat);
+    shop.position.set(0,0.98,depth/2+0.06); building.add(shop);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(width*0.76,0.42,0.13),material(index%2?0x17614b:0x8c4f32,0.7));
+    sign.position.set(0,2.02,depth/2+0.12); building.add(sign);
+    building.position.set(roadCenterX(z)+side*offset,0,z);
+    building.rotation.y = roadYaw(z) + ((index%5)-2)*0.045;
+    building.userData.isBuilding = true;
+    scene.add(building);
+    scenery.push(building);
   }
-  for(let i=0;i<cityMeshes.length;i++){cityMeshes[i].count=cityCounts[i];cityMeshes[i].instanceMatrix.needsUpdate=true;if(cityMeshes[i].instanceColor)cityMeshes[i].instanceColor.needsUpdate=true;cityMeshes[i].castShadow=true;cityMeshes[i].receiveShadow=true;scene.add(cityMeshes[i]);}
-  // Repeated facade windows create lit interior depth cues.
-  const cityWindows=new THREE.InstancedMesh(new THREE.BoxGeometry(0.72,0.92,0.045),new THREE.MeshStandardMaterial({color:0x536f79,roughness:0.22,metalness:0.18,emissive:0x17242a,emissiveIntensity:0.16}),360);
-  let windowIndex=0;
-  for(let i=0;i<180;i++){const side=i%2?1:-1,z=34-Math.floor(i/2)*4.65,offset=25+((i*17)%42);for(let floor=0;floor<2;floor++){
-    cityDummy.position.set(roadCenterX(z)+side*offset+side*1.2,1.7+floor*1.65,z+2.55);cityDummy.rotation.set(0,roadYaw(z),0);cityDummy.scale.set(1,1,1);cityDummy.updateMatrix();cityWindows.setMatrixAt(windowIndex++,cityDummy.matrix);
-  }}
-  cityWindows.instanceMatrix.needsUpdate=true;scene.add(cityWindows);
+  for (let i=0;i<180;i++) addDetailedCityBuilding(i);
 
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
@@ -1122,6 +1165,10 @@ try {
     // all authored GLB maps (including any baked ambient-occlusion maps).
     model.traverse((node) => {
       if (!node.isMesh) return;
+      // Every authored exterior component must remain renderable, including small
+      // trim, mirrors, lamps, handles and wheel details in the GLB.
+      node.visible = true;
+      node.frustumCulled = false;
       node.castShadow = true;
       node.receiveShadow = true;
       const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
@@ -1129,6 +1176,8 @@ try {
         if (!sourceMaterial) return sourceMaterial;
         const mat = new THREE.MeshPhysicalMaterial();
         mat.copy(sourceMaterial);
+        // Prevent opaque body panels from disappearing due to one-sided source faces.
+        mat.side = THREE.DoubleSide;
         const label = String(sourceMaterial.name || node.name || "").toLowerCase();
         const isGlass = /glass|window|windshield|windscreen|glazing/.test(label);
         const isRubber = /rubber|tyre|tire/.test(label);
@@ -1208,7 +1257,7 @@ try {
         if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
         previewImportedModel = new THREE.Group();
         previewImportedModel.add(prepareLoganModel(source));
-        if (previewCar.userData.interiorGroup) previewImportedModel.add(previewCar.userData.interiorGroup);
+        // The requested exterior-only presentation keeps the cabin contents hidden.
         previewImportedModel.rotation.y = -0.62;
         previewImportedModel.position.set(0,0,0);
         previewCar.visible = false;
@@ -1290,8 +1339,9 @@ try {
     if (!useImportedLogan) {
       for (const child of replacementParts) player.add(child);
     } else {
+      // Keep turn indicators, but do not expose the procedural cabin contents
+      // through the imported Logan body or its glazing.
       for (const lamp of replacement.userData.indicatorLights || []) player.add(lamp);
-      if (replacement.userData.interiorGroup) player.add(replacement.userData.interiorGroup);
     }
     player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
@@ -1338,11 +1388,11 @@ try {
         player.add(normalized);
         importedPlayerModel = normalized;
         player.visible = true;
-        // Hide all procedural body/interior/wheel meshes now that the GLB is ready.
-        // Keep only the dedicated indicator meshes so the turn signals still work.
+        // Exterior-only Logan: keep the imported GLB's complete exterior visible,
+        // while removing every procedural cabin/body placeholder behind it.
         const signalMeshes = new Set(player.userData.indicatorLights || []);
         for (const child of replacementParts) {
-          if (child.parent === player && !signalMeshes.has(child) && child !== replacement.userData.interiorGroup) {
+          if (child.parent === player && !signalMeshes.has(child)) {
             child.visible = false;
           }
         }
