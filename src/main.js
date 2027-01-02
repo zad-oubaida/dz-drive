@@ -1243,19 +1243,35 @@ try {
   const sidewalkMat = material(0xb9b5a9, 0.95);
   const houseMats = [0xd8c7aa, 0xcbb89c, 0xe0d6c3, 0xbcae98].map(c => material(c, 0.9));
 
-  // Algiers coastal heightmap: gently rolling Sahel terrain, a low coastal plain,
-  // and a flattened urban corridor so roads, buildings and the mosque sit correctly.
+  // Physically coherent Algiers coastal relief (stylized, not a surveyed DEM):
+  // Mediterranean low coast to the north (-Z), a narrow coastal urban terrace,
+  // rolling Sahel hills inland, and the Mitidja-side lowland beyond the ridge.
   const terrainGeometry = new THREE.BufferGeometry();
   const terrainPositions = [], terrainColors = [], terrainIndices = [];
-  const terrainSize = 440, terrainSegments = 110;
+  const terrainSize = 440, terrainSegments = 176;
+  const gaussian = (x,z,cx,cz,rx,rz) =>
+    Math.exp(-(((x-cx)/rx)**2 + ((z-cz)/rz)**2));
   const terrainHeight = (x,z) => {
-    const urban = Math.abs(x) < 82 && z < 38 && z > -158;
-    if (urban) return 0.015;
-    const coastSlope = THREE.MathUtils.clamp((x - 82) / 100, 0, 1);
-    const rolling = Math.sin(x * 0.047) * 1.15 + Math.cos(z * 0.038) * 0.85
-      + Math.sin((x + z) * 0.021) * 1.25;
-    const ridge = Math.max(0, 1 - Math.hypot(x + 112, z + 126) / 115) * 10;
-    return Math.max(-0.12, rolling * (1 - coastSlope * 0.55) + ridge - coastSlope * 1.8);
+    // Keep the built-up Mohammadia / mosque / boulevard corridor level.
+    const urban = Math.abs(x) < 82 && z < 38 && z > -166;
+    if (urban) return 0.02;
+    // Broad low coastal shelf, then a gradual rise inland from the Mediterranean.
+    const inland = THREE.MathUtils.smoothstep(z,-178,92);
+    let h = 0.25 + 5.5 * inland;
+    // Sahel coastal ridge system: elongated, rounded hills rather than random noise.
+    h += 17 * gaussian(x,z,-132,72,72,142);
+    h += 13 * gaussian(x,z,118,112,78,126);
+    h += 8 * gaussian(x,z,-8,178,155,82);
+    // Valleys cut through the hills toward the coast (wadi drainage).
+    const wadiX = 96 + 0.16 * (z-20) + 10*Math.sin(z*0.012);
+    const wadi = Math.exp(-((x-wadiX)/13)**2);
+    h -= wadi * 5.2 * THREE.MathUtils.smoothstep(z,-150,90);
+    // Smoothly blend the terrain back to the flat developed corridor.
+    const urbanBlend = THREE.MathUtils.smoothstep(Math.abs(x),68,92)
+      * (1-THREE.MathUtils.smoothstep(z,22,55))
+      * (1-THREE.MathUtils.smoothstep(z,-180,-160));
+    h = THREE.MathUtils.lerp(0.02,h,urbanBlend);
+    return Math.max(0.02,h);
   };
   for (let iz=0; iz<=terrainSegments; iz++) {
     const z = -terrainSize/2 + terrainSize * iz/terrainSegments;
@@ -1263,9 +1279,9 @@ try {
       const x = -terrainSize/2 + terrainSize * ix/terrainSegments;
       const y = terrainHeight(x,z);
       terrainPositions.push(x,y,z);
-      const tint = THREE.MathUtils.clamp((y + 2) / 13, 0, 1);
-      const low = new THREE.Color(0x9a9b78), high = new THREE.Color(0x526b4d);
-      const color = low.lerp(high,tint);
+      const tint = THREE.MathUtils.clamp(y / 24, 0, 1);
+      const low = new THREE.Color(0xb0a17d), mid = new THREE.Color(0x8b9a68), high = new THREE.Color(0x526b4d);
+      const color = tint < 0.45 ? low.clone().lerp(mid,tint/0.45) : mid.clone().lerp(high,(tint-0.45)/0.55);
       terrainColors.push(color.r,color.g,color.b);
       if (ix<terrainSegments && iz<terrainSegments) {
         const a=iz*(terrainSegments+1)+ix, b=a+1, c=a+terrainSegments+1, d=c+1;
@@ -1358,15 +1374,12 @@ try {
     kerb.position.set(side*7.8,0.11,-133); freeWorld.add(kerb);
   }
 
-  // Coastal water and distant green hills frame the first explorable zone.
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(220,180), new THREE.MeshStandardMaterial({color:0x287f9b,roughness:0.28,metalness:0.12}));
-  sea.rotation.x=-Math.PI/2; sea.position.set(145,-0.05,-65); freeWorld.add(sea);
-  for (let i=0;i<9;i++) {
-    const hill = new THREE.Mesh(new THREE.SphereGeometry(1,18,12), material(i%2?0x526c4c:0x687c52,1));
-    hill.scale.set(18+(i%3)*8, 8+(i%4)*3, 22+(i%2)*10);
-    hill.position.set(-115+(i%3)*42, -3, -125+Math.floor(i/3)*42);
-    freeWorld.add(hill);
-  }
+  // Mediterranean shoreline north of the coastal city; beach/shelf and water
+  // replace the former misplaced sea plane and decorative spherical "hills".
+  const beach = new THREE.Mesh(new THREE.PlaneGeometry(440,24),material(0xc9b88e,0.98));
+  beach.rotation.x=-Math.PI/2; beach.position.set(0,0.025,-190); freeWorld.add(beach);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(520,100), new THREE.MeshStandardMaterial({color:0x287f9b,roughness:0.28,metalness:0.12}));
+  sea.rotation.x=-Math.PI/2; sea.position.set(0,-0.08,-252); freeWorld.add(sea);
   const landmarkCanvas=document.createElement("canvas");
   landmarkCanvas.width=512; landmarkCanvas.height=128;
   const landmarkCtx=landmarkCanvas.getContext("2d");
