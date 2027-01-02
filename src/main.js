@@ -1585,17 +1585,17 @@ try {
     clutchPedal=keys.has("c")?1:0;
     const coupledRpm=(speed*33.6)*(gearRatios[currentGear]||0)*3.65/60;
     engineRpm=THREE.MathUtils.clamp(THREE.MathUtils.damp(engineRpm,clutchPedal?(accelerating?4200:950):Math.max(850,coupledRpm),clutchPedal?2.5:5.5,dt),800,7200);
-    const gearEfficiency=clutchPedal?0.08:THREE.MathUtils.clamp(1-Math.abs(engineRpm-coupledRpm)/6500,0.18,1);
+    // Prevent excessive drivetrain loss at low RPM, which made launch acceleration weak.
+    const gearEfficiency=clutchPedal?0.08:THREE.MathUtils.clamp(1-Math.abs(engineRpm-coupledRpm)/8200,0.62,1);
     if(!keys.has("e")&&!keys.has("q"))gearLock=false;
     if(!gearLock&&keys.has("e")){gearLock=true;if(clutchPedal)currentGear=Math.min(5,currentGear+1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
     if(!gearLock&&keys.has("q")){gearLock=true;if(clutchPedal)currentGear=Math.max(1,currentGear-1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
     boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    const gearTorque=THREE.MathUtils.clamp((engineRpm/4200)*(gearRatios[currentGear]/gearRatios[1]),0.18,1.18)*gearEfficiency;
-    // Stronger throttle response and a higher cruising ceiling make acceleration
-    // feel immediate without changing steering, traffic, or collision timing.
-    speed+=(accelerating?58*gearTorque:-8)*dt;
+    const gearTorque=THREE.MathUtils.clamp((engineRpm/4200)*(gearRatios[currentGear]/gearRatios[1]),0.45,1.18)*gearEfficiency;
+    // Balanced launch and mid-range acceleration; retain the existing top-speed cap.
+    speed+=(accelerating?82*gearTorque:-8)*dt;
     if(nitroActive&&!clutchPedal)speed+=92*dt;
     if (braking) speed -= 62 * dt;
     speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 265 : 220);
