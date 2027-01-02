@@ -2,6 +2,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { EffectComposer } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { AfterimagePass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/AfterimagePass.js";
+import { ShaderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js";
 import { Reflector } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
@@ -45,7 +47,35 @@ try {
   bloomPass.threshold=0.84; bloomPass.strength=0.38; bloomPass.radius=0.28;
   composer.addPass(bloomPass);
 
-  scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 1.65));
+  // Speed-dependent temporal afterimage: restrained to avoid distracting ghost trails.
+  const motionBlurPass = new AfterimagePass();
+  motionBlurPass.uniforms["damp"].value = 0.88;
+  composer.addPass(motionBlurPass);
+
+  // Subtle cinematic color grade with restrained saturation and warm highlights.
+  const colorGradePass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      brightness: { value: 0.015 },
+      contrast: { value: 1.055 },
+      saturation: { value: 1.08 },
+      warmTint: { value: new THREE.Vector3(1.018, 1.0, 0.978) }
+    },
+    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 warmTint; varying vec2 vUv; void main(){vec4 src=texture2D(tDiffuse,vUv);vec3 c=(src.rgb-0.5)*contrast+0.5;c+=brightness;float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,saturation);c*=warmTint;gl_FragColor=vec4(max(c,0.0),src.a);}`
+  });
+  composer.addPass(colorGradePass);
+
+  // Full lighting matrix: hemisphere base, warm key, cool fill and subtle rim.
+  const ambientFill = new THREE.AmbientLight(0xffffff, 0.16);
+  scene.add(ambientFill);
+  scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 1.35));
+  const coolFill = new THREE.DirectionalLight(0xb8d8ff, 0.62);
+  coolFill.position.set(38, 22, 34);
+  scene.add(coolFill);
+  const warmRim = new THREE.DirectionalLight(0xffd3a0, 0.48);
+  warmRim.position.set(-28, 15, -38);
+  scene.add(warmRim);
   const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
   sun.position.set(-42, 62, 28);
   sun.castShadow = true;
@@ -1373,6 +1403,7 @@ try {
     const dt = Math.min(clock.getDelta(), 0.04);
     if (garageOpen) {
       if(previewCar)previewCar.rotation.y+=dt*0.12;
+      motionBlurPass.uniforms["damp"].value = 0.82;
       composer.render();
       return;
     }
@@ -1606,6 +1637,8 @@ try {
     }
     statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
     updateRain(dt);
+    // Increase temporal blur gently with speed; keep it almost off at low speed.
+    motionBlurPass.uniforms["damp"].value = THREE.MathUtils.clamp(0.82 + (speed / 235) * 0.105, 0.82, 0.925);
     composer.render();
   }
 
