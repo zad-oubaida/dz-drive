@@ -2036,6 +2036,7 @@ try {
       const rawLateralAcceleration =
         speedMps * speedMps * Math.tan(player.userData.steeringAngle) / 2.75;
       const lateralAcceleration = THREE.MathUtils.clamp(rawLateralAcceleration, -7.2, 7.2);
+      player.userData.lateralAcceleration = lateralAcceleration;
       lateralVelocity += lateralAcceleration * dt;
       lateralVelocity *= Math.exp(-grip * dt);
       if (Math.abs(steering) < 0.01 && Math.abs(lateralVelocity) < 0.025) lateralVelocity = 0;
@@ -2048,8 +2049,9 @@ try {
       const roadHeading = roadYaw(player.position.z);
       const slipAngle = Math.atan2(lateralVelocity, Math.max(3, speedMps));
       player.rotation.y = roadHeading - slipAngle * 0.72;
-      const bodyRoll = -player.userData.steeringAngle * THREE.MathUtils.clamp(speedMps / 24, 0.25, 1.15);
-      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, bodyRoll, 5.2, dt);
+      const lateralLoad = player.userData.lateralAcceleration || 0;
+      const bodyRoll = THREE.MathUtils.clamp(-lateralLoad / 9.81 * 0.055, -0.055, 0.055);
+      player.rotation.z = THREE.MathUtils.damp(player.rotation.z, bodyRoll, 4.4, dt);
     }
     const driverSteer = player.userData.steeringAngle || 0;
     // Turn signals blink on the side the driver is steering toward.
@@ -2082,10 +2084,10 @@ try {
     // Spring-damper response when a wheel crosses a pothole.
     player.userData.suspensionOffset = player.userData.suspensionOffset || 0;
     player.userData.suspensionVelocity = player.userData.suspensionVelocity || 0;
-    player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 48 - player.userData.suspensionVelocity * 12.5) * dt;
+    player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 54 - player.userData.suspensionVelocity * 15.5) * dt;
     player.userData.suspensionOffset += player.userData.suspensionVelocity * dt;
     // Limit suspension travel so the chassis stays planted over the road surface.
-    player.userData.suspensionOffset = THREE.MathUtils.clamp(player.userData.suspensionOffset, -0.035, 0.075);
+    player.userData.suspensionOffset = THREE.MathUtils.clamp(player.userData.suspensionOffset, -0.018, 0.038);
     player.position.y = 0.025 + player.userData.suspensionOffset;
     player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
     // Longitudinal weight transfer: nose dips under braking and lifts slightly under power.
