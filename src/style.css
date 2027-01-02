@@ -618,3 +618,16 @@ body{background:radial-gradient(ellipse at 50% -20%,#24483b 0%,#0b1715 46%,#060b
 .touch-controls{bottom:118px}
 .boost-panel{bottom:66px;font-size:11px}
 }
+
+
+/* Critical visibility, interaction and diagnostic fixes */
+#game{position:relative;width:100vw;max-width:none;height:100dvh;min-height:100vh;margin:0;overflow:hidden;background:#829ba3;isolation:isolate}
+#game>canvas{position:fixed!important;inset:0!important;display:block!important;width:100vw!important;height:100vh!important;z-index:0!important;pointer-events:none!important;background:transparent!important;box-shadow:none!important;animation:none!important}
+.topbar,.hint,.route-map-wrap,.garage-open,.boost-panel,.touch-controls,.bottom-bar{z-index:20}
+.route-map-wrap{z-index:30}
+.garage-open{z-index:35}
+.garage{z-index:200}
+#error{display:none;position:fixed;z-index:500;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,90vw);max-height:60vh;overflow:auto;background:rgba(30,8,8,.96);color:#fff;border:2px solid #f87171;border-radius:14px;padding:18px;white-space:normal}
+button{touch-action:manipulation}
+.control-btn.is-pressed{filter:brightness(1.5);transform:scale(.94)}
+@media(max-width:900px){.topbar{z-index:25}.boost-panel{z-index:28}.touch-controls{z-index:27}.bottom-bar{z-index:29}}
