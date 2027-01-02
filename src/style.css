@@ -559,3 +559,10 @@ body.night-mode canvas {
 .garage-footer{border-top:1px solid #d7b86b2b}
 #garage-start{border:0;border-radius:999px;padding:14px 24px;background:linear-gradient(110deg,#d8bd78,#9c7a39);color:#101a16;font-weight:900;cursor:pointer;box-shadow:0 8px 25px #b79a4b30}
 @media(max-width:650px){.garage{padding:10px}.garage-panel{min-height:calc(100vh - 20px);border-radius:18px}.garage-header,.garage-footer{padding:18px;align-items:flex-start;flex-direction:column}.garage-stage{min-height:330px;padding:18px}.garage-footer{gap:12px}#garage-start{width:100%}.garage-open{top:88px;right:10px;padding:10px 14px}}
+
+
+/* DZ DRIVE route map */
+.route-map-wrap{position:fixed;z-index:90;left:20px;top:112px;width:166px;padding:9px;border:1px solid rgba(220,193,128,.55);border-radius:16px;background:rgba(5,17,16,.82);box-shadow:0 12px 35px #0006;backdrop-filter:blur(10px);direction:rtl}
+.route-map-wrap>span{display:block;margin:0 4px 6px;color:#e5d2a0;font-size:11px;font-weight:800}
+#route-map{display:block;width:148px;height:148px;border-radius:10px}
+@media(max-width:650px){.route-map-wrap{top:145px;left:8px;width:116px;padding:6px;border-radius:12px}.route-map-wrap>span{font-size:10px}#route-map{width:102px;height:102px}}
