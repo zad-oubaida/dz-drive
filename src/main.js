@@ -563,6 +563,70 @@ try {
     tree.position.set(roadCenterX(z) + x, 0, z);
     tree.rotation.y = roadYaw(z);
     tree.userData.roadOffset = x;
+    tree.userData.roadZ = z;
+    scene.add(tree);
+    scenery.push(tree);
+  }
+
+  // Shared low-poly botanical assets: Aleppo pine, olive and cypress silhouettes.
+  // Shared geometry/materials keep the added vegetation inexpensive on integrated GPUs.
+  const barkMat = new THREE.MeshStandardMaterial({color:0x66503b,roughness:0.98});
+  const pineMats = [0x244b36,0x2e5b3d,0x3b6845].map(color=>new THREE.MeshStandardMaterial({color,roughness:0.94}));
+  const oliveMats = [0x536b3c,0x687c45,0x87905a].map(color=>new THREE.MeshStandardMaterial({color,roughness:0.96}));
+  const cypressMat = new THREE.MeshStandardMaterial({color:0x28513d,roughness:0.95});
+  const treeTrunkGeo = new THREE.CylinderGeometry(0.13,0.23,3.4,7);
+  const pineTierGeo = [new THREE.ConeGeometry(1.45,2.65,7),new THREE.ConeGeometry(1.12,2.25,7),new THREE.ConeGeometry(0.78,1.8,7)];
+  const oliveCrownGeo = new THREE.SphereGeometry(1,9,7);
+  const cypressGeo = new THREE.ConeGeometry(0.82,5.8,8);
+  const branchGeo = new THREE.CylinderGeometry(0.055,0.09,1.05,5);
+
+  function addNaturalTree(x,z,scale=1,type="pine") {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(treeTrunkGeo,barkMat);
+    trunk.scale.set(scale,scale,scale);
+    trunk.position.y=1.7*scale;
+    trunk.castShadow=true;
+    tree.add(trunk);
+
+    if(type==="pine") {
+      for(let tier=0;tier<3;tier++) {
+        const crown=new THREE.Mesh(pineTierGeo[tier],pineMats[(tier+Math.round(z))%pineMats.length<0?0:(tier+Math.abs(Math.round(z)))%pineMats.length]);
+        crown.position.y=(3.05+tier*1.28)*scale;
+        crown.scale.set(scale,scale,scale);
+        crown.castShadow=true;
+        tree.add(crown);
+      }
+      for(let b=0;b<3;b++) {
+        const branch=new THREE.Mesh(branchGeo,barkMat);
+        branch.position.set((b%2?1:-1)*0.48*scale,2.2*scale,0);
+        branch.rotation.z=(b%2?1:-1)*0.78;
+        tree.add(branch);
+      }
+    } else if(type==="olive") {
+      for(let c=0;c<7;c++) {
+        const angle=c*Math.PI*2/7;
+        const crown=new THREE.Mesh(oliveCrownGeo,oliveMats[c%oliveMats.length]);
+        crown.position.set(Math.cos(angle)*0.82*scale,(3.25+(c%3)*0.42)*scale,Math.sin(angle)*0.72*scale);
+        crown.scale.set(0.92*scale,0.82*scale,0.88*scale);
+        crown.castShadow=true;
+        tree.add(crown);
+      }
+      const crownTop=new THREE.Mesh(oliveCrownGeo,oliveMats[1]);
+      crownTop.position.y=4.0*scale;
+      crownTop.scale.set(0.9*scale,0.75*scale,0.9*scale);
+      tree.add(crownTop);
+    } else {
+      const crown=new THREE.Mesh(cypressGeo,cypressMat);
+      crown.position.y=3.75*scale;
+      crown.scale.set(scale,scale,scale);
+      crown.castShadow=true;
+      tree.add(crown);
+    }
+    tree.position.set(roadCenterX(z)+x,0,z);
+    tree.rotation.y=roadYaw(z);
+    tree.userData.roadOffset=x;
+    tree.userData.roadZ=z;
+    tree.userData.naturalTree=true;
     scene.add(tree);
     scenery.push(tree);
   }
@@ -592,6 +656,16 @@ try {
   for (let z = 38, i = 0; z > -420; z -= 34, i++) {
     addPalm(-13.5 - (i % 2) * 2.5, z, 0.85 + (i % 3) * 0.12);
     addPalm(13.5 + (i % 2) * 2.5, z - 15, 0.8 + (i % 4) * 0.1);
+  }
+  // Mixed native-looking tree belts along both shoulders, set beyond the safety barrier.
+  const treeTypes=["pine","olive","cypress"];
+  for(let i=0;i<64;i++) {
+    const z=66-i*27;
+    const type=treeTypes[i%treeTypes.length];
+    const scale=0.82+(i%5)*0.11;
+    const stagger=(i%2)*3.4;
+    addNaturalTree(-17.5-stagger,z,scale,type);
+    if(i%2===0) addNaturalTree(18.2+stagger,z-11,scale*0.94,treeTypes[(i+1)%treeTypes.length]);
   }
   addRoadSign(-12.4, -62, "الجزائر", "ALGER", -1);
   addRoadSign(12.4, -180, "وهران", "ORAN", 1);
@@ -2310,6 +2384,10 @@ try {
     }
     // Buildings, palms, signs and all road furniture remain fixed in world space.
     for (const item of scenery) {
+      if (item.userData.roadZ !== undefined) {
+        item.position.x = roadCenterX(item.userData.roadZ) + item.userData.roadOffset;
+        item.rotation.y = roadYaw(item.userData.roadZ);
+      }
       applyDistanceLod(item, Math.abs(item.position.z - player.position.z), STREAM_FAR, STREAM_NEAR);
     }
 
