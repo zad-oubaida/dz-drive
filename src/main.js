@@ -94,13 +94,37 @@ try {
   envGradient.addColorStop(0.64,"#b6c3c7");
   envGradient.addColorStop(1,"#35434d");
   envCtx.fillStyle=envGradient; envCtx.fillRect(0,0,512,256);
-  envCtx.fillStyle="rgba(255,255,255,0.92)"; envCtx.fillRect(0,104,512,9);
-  envCtx.fillStyle="rgba(255,232,195,0.7)"; envCtx.fillRect(0,118,512,5);
+  // Broad studio softboxes create readable, elongated highlights across curved paint.
+  // They are baked into the environment texture, so no extra real-time lights or render passes are needed.
+  const softbox = (x, width, y, height, rgb, peak = 0.72) => {
+    const edge = envCtx.createLinearGradient(x - width / 2, 0, x + width / 2, 0);
+    edge.addColorStop(0, `rgba(${rgb},0)`);
+    edge.addColorStop(0.18, `rgba(${rgb},${peak * 0.28})`);
+    edge.addColorStop(0.5, `rgba(${rgb},${peak})`);
+    edge.addColorStop(0.82, `rgba(${rgb},${peak * 0.28})`);
+    edge.addColorStop(1, `rgba(${rgb},0)`);
+    envCtx.fillStyle = edge;
+    envCtx.fillRect(x - width / 2, y, width, height);
+  };
+  softbox(112, 82, 48, 112, "255,255,255", 0.66);
+  softbox(278, 54, 66, 92, "255,244,224", 0.42);
+  softbox(414, 72, 52, 118, "255,220,184", 0.48);
+  // A soft overhead reflection prevents the bodywork from reading as flat grey.
+  const overhead = envCtx.createRadialGradient(256, 82, 8, 256, 82, 150);
+  overhead.addColorStop(0, "rgba(255,255,255,0.30)");
+  overhead.addColorStop(1, "rgba(255,255,255,0)");
+  envCtx.fillStyle = overhead;
+  envCtx.fillRect(100, 0, 312, 220);
+  envCtx.fillStyle="rgba(255,255,255,0.78)"; envCtx.fillRect(0,104,512,7);
+  envCtx.fillStyle="rgba(255,232,195,0.48)"; envCtx.fillRect(0,118,512,4);
   const environmentTexture=new THREE.CanvasTexture(envCanvas);
   environmentTexture.mapping=THREE.EquirectangularReflectionMapping;
   environmentTexture.colorSpace=THREE.SRGBColorSpace;
+  environmentTexture.generateMipmaps = true;
+  environmentTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  environmentTexture.magFilter = THREE.LinearFilter;
   scene.environment=environmentTexture;
-  scene.environmentIntensity=1.15;
+  scene.environmentIntensity=1.2;
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(480,32,18),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false}));
   scene.add(skyDome);
   const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:0xffe4b5}));
