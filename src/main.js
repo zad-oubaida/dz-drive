@@ -976,7 +976,7 @@ try {
     for (const x of [-wheelX, wheelX]) {
       for (const z of [-wheelZ, wheelZ]) {
         const wheel = new THREE.Group();
-        wheel.position.set(x, 0.43, z);
+        wheel.position.set(x, 0.37, z);
         const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 40), dark);
         tire.rotation.z = Math.PI / 2;
         tire.castShadow = true;
@@ -2244,8 +2244,8 @@ try {
     player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 54 - player.userData.suspensionVelocity * 15.5) * dt;
     player.userData.suspensionOffset += player.userData.suspensionVelocity * dt;
     // Limit suspension travel so the chassis stays planted over the road surface.
-    player.userData.suspensionOffset = THREE.MathUtils.clamp(player.userData.suspensionOffset, -0.018, 0.038);
-    player.position.y = 0.025 + player.userData.suspensionOffset;
+    player.userData.suspensionOffset = THREE.MathUtils.clamp(player.userData.suspensionOffset, -0.012, 0.022);
+    player.position.y = player.userData.suspensionOffset;
     player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
     // Longitudinal weight transfer: nose dips under braking and lifts slightly under power.
     const pitchTarget = braking ? 0.032 : (accelerating && !clutchPedal ? -0.012 : 0);
