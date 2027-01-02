@@ -27,7 +27,7 @@ try {
   camera.position.set(0, 6.5, 12);
   camera.lookAt(0, 0.8, -8);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -54,7 +54,7 @@ try {
   const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
   sun.position.set(-42, 62, 28);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 3.2;
   sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
   sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
@@ -79,6 +79,26 @@ try {
   skyCtx.fillStyle=sunGlow;skyCtx.fillRect(300,92,170,170);
   const skyTexture=new THREE.CanvasTexture(skyCanvas);
   skyTexture.colorSpace=THREE.SRGBColorSpace;
+  // Lightweight studio-like environment map: gives PBR clearcoat real highlights
+  // without a costly real-time cube-camera render.
+  const envCanvas=document.createElement("canvas");
+  envCanvas.width=512; envCanvas.height=256;
+  const envCtx=envCanvas.getContext("2d");
+  const envGradient=envCtx.createLinearGradient(0,0,0,256);
+  envGradient.addColorStop(0,"#6d8295");
+  envGradient.addColorStop(0.34,"#b9c9d1");
+  envGradient.addColorStop(0.48,"#f4e6cf");
+  envGradient.addColorStop(0.56,"#ffffff");
+  envGradient.addColorStop(0.64,"#b6c3c7");
+  envGradient.addColorStop(1,"#35434d");
+  envCtx.fillStyle=envGradient; envCtx.fillRect(0,0,512,256);
+  envCtx.fillStyle="rgba(255,255,255,0.92)"; envCtx.fillRect(0,104,512,9);
+  envCtx.fillStyle="rgba(255,232,195,0.7)"; envCtx.fillRect(0,118,512,5);
+  const environmentTexture=new THREE.CanvasTexture(envCanvas);
+  environmentTexture.mapping=THREE.EquirectangularReflectionMapping;
+  environmentTexture.colorSpace=THREE.SRGBColorSpace;
+  scene.environment=environmentTexture;
+  scene.environmentIntensity=1.15;
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(480,32,18),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false}));
   scene.add(skyDome);
   const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:0xffe4b5}));
