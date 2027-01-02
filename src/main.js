@@ -1171,6 +1171,18 @@ try {
   const studioKey=new THREE.SpotLight(0xffe5c1,110,34,Math.PI/4,0.55,1.3);
   studioKey.position.set(-5,11,7);studioKey.target.position.set(0,0,0);showroom.add(studioKey,studioKey.target);
   const studioFill=new THREE.PointLight(0x8bc8ff,30,24,2);studioFill.position.set(6,5,-5);showroom.add(studioFill);
+  // Two softbox panels add broad, readable specular highlights to the paint.
+  // Their geometry is intentionally simple to keep the showroom GPU-friendly.
+  const softboxMaterial=new THREE.MeshBasicMaterial({color:0xd9f2ff});
+  const warmStripMaterial=new THREE.MeshBasicMaterial({color:0xffd7a5});
+  const leftSoftbox=new THREE.Mesh(new THREE.BoxGeometry(0.12,4.8,1.35),softboxMaterial);
+  leftSoftbox.position.set(-5.6,3.15,1.4);leftSoftbox.rotation.z=-0.12;leftSoftbox.rotation.y=-0.22;showroom.add(leftSoftbox);
+  const rightSoftbox=new THREE.Mesh(new THREE.BoxGeometry(0.12,4.2,1.1),warmStripMaterial);
+  rightSoftbox.position.set(5.4,3.0,-1.8);rightSoftbox.rotation.z=0.1;rightSoftbox.rotation.y=0.28;showroom.add(rightSoftbox);
+  const leftPaintLight=new THREE.PointLight(0xb8e8ff,26,22,2);
+  leftPaintLight.position.set(-5.1,3.8,1.5);showroom.add(leftPaintLight);
+  const rightPaintLight=new THREE.PointLight(0xffd2a0,22,20,2);
+  rightPaintLight.position.set(5.0,3.5,-1.8);showroom.add(rightPaintLight);
   showroom.visible=false;scene.add(showroom);
   async function loadWikipediaCarImage(name){
     const token=++wikiRequestToken;
