@@ -133,7 +133,63 @@ try {
   const road = new THREE.Mesh(roadGeometry, asphalt);
   road.receiveShadow = true;
   scene.add(road);
-  // Scattered asphalt pothole patches; placed on the road surface and recycled with the highway.
+
+  // Two curved exit/merge ramps create a highway interchange silhouette.
+  function addRamp(points, width = 5.2) {
+    const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(point[0], 0.035, point[1])));
+    const positions = [], indices = [];
+    const samples = 54;
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      const point = curve.getPoint(t);
+      const tangent = curve.getTangent(t).normalize();
+      const nx = tangent.z, nz = -tangent.x;
+      positions.push(point.x - nx * width / 2, point.y, point.z - nz * width / 2);
+      positions.push(point.x + nx * width / 2, point.y, point.z + nz * width / 2);
+      if (i > 0) {
+        const a = (i - 1) * 2, b = a + 1, c = i * 2, d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const ramp = new THREE.Mesh(geometry, asphalt);
+    ramp.receiveShadow = true;
+    scene.add(ramp);
+    const edgeMat = material(0xe6e0ce, 0.8);
+    const edgePoints = [[], []];
+    for (let i = 0; i <= samples; i++) {
+      const point = curve.getPoint(i / samples);
+      const tangent = curve.getTangent(i / samples).normalize();
+      const nx = tangent.z, nz = -tangent.x;
+      edgePoints[0].push(new THREE.Vector3(point.x - nx * (width / 2 - 0.18), 0.055, point.z - nz * (width / 2 - 0.18)));
+      edgePoints[1].push(new THREE.Vector3(point.x + nx * (width / 2 - 0.18), 0.055, point.z + nz * (width / 2 - 0.18)));
+    }
+    for (const pointsList of edgePoints) {
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pointsList), new THREE.LineBasicMaterial({ color: 0xe6e0ce }));
+      scene.add(line);
+    }
+    return ramp;
+  }
+  addRamp([
+    [roadCenterX(-92) + 7.8, -92],
+    [roadCenterX(-100) + 12, -100],
+    [roadCenterX(-112) + 19, -112],
+    [roadCenterX(-132) + 27, -132],
+    [roadCenterX(-158) + 34, -158],
+    [roadCenterX(-186) + 38, -186]
+  ], 5.4);
+  addRamp([
+    [roadCenterX(-258) - 7.8, -258],
+    [roadCenterX(-268) - 12, -268],
+    [roadCenterX(-282) - 19, -282],
+    [roadCenterX(-302) - 27, -302],
+    [roadCenterX(-326) - 34, -326],
+    [roadCenterX(-352) - 38, -352]
+  ], 5.4);
+  // placed on the road surface and recycled with the highway.
   const potholes = [];
   const potholeMat = new THREE.MeshStandardMaterial({ color: 0x171b1b, roughness: 1, metalness: 0 });
   const potholeRimMat = new THREE.MeshStandardMaterial({ color: 0x555653, roughness: 1 });
@@ -958,29 +1014,57 @@ try {
   const playerSpeedSafe = (kmh) => kmh / 3.6 / 0.37;
 
   const clock = new THREE.Clock();
-  // Real street basemap around Mohammadia / El Harrach, Algiers.
-  // The highlighted route is a game route overlay, not a claim of turn-by-turn GPS accuracy.
+  // Real local street map for Mohammadia / El Harrach. Roads and fuel POIs are fetched from OpenStreetMap data.
   if (routeMapElement) {
-    routeMap = L.map(routeMapElement, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, dragging: true })
-      .setView([36.7558, 3.1452], 14);
+    routeMap = L.map(routeMapElement, { zoomControl: true, attributionControl: true, scrollWheelZoom: true, dragging: true })
+      .setView([36.7558, 3.1452], 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(routeMap);
-    const gameRoute = [
-      [36.7517,3.1120],[36.7531,3.1200],[36.7564,3.1275],[36.7590,3.1340],
-      [36.7581,3.1400],[36.7552,3.1455],[36.7535,3.1520],[36.7550,3.1590],
-      [36.7580,3.1660],[36.7610,3.1730]
-    ];
-    L.polyline(gameRoute, { color: "#e0b95f", weight: 6, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(routeMap);
-    L.circleMarker(gameRoute[0], { radius: 5, color: "#fff", weight: 2, fillColor: "#16845a", fillOpacity: 1 })
-      .bindTooltip("بداية المسار").addTo(routeMap);
-    L.circleMarker(gameRoute[gameRoute.length - 1], { radius: 5, color: "#fff", weight: 2, fillColor: "#b34c35", fillOpacity: 1 })
-      .bindTooltip("نهاية المسار").addTo(routeMap);
-    L.marker([36.7546,3.1512], { title: "محطة خدمات — نقطة تجريبية" })
-      .bindPopup("نقطة خدمات تجريبية داخل مسار اللعبة").addTo(routeMap);
-    routePlayerMarker = L.circleMarker(gameRoute[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#176ee8", fillOpacity: 1 }).addTo(routeMap);
-    setTimeout(() => routeMap?.invalidateSize(), 250);
+    const osmRoads = L.layerGroup().addTo(routeMap);
+    const fuelLayer = L.layerGroup().addTo(routeMap);
+    const localQuery = '[out:json][timeout:20];(way["highway"~"motorway|trunk|primary|secondary|tertiary"](36.73,3.08,36.79,3.21);node["amenity"="fuel"](36.73,3.08,36.79,3.21);way["amenity"="fuel"](36.73,3.08,36.79,3.21););out geom center tags;';
+    fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: "data=" + encodeURIComponent(localQuery)
+    }).then(response => {
+      if (!response.ok) throw new Error("OpenStreetMap data request failed: " + response.status);
+      return response.json();
+    }).then(data => {
+      for (const element of (data.elements || [])) {
+        const tags = element.tags || {};
+        if (tags.highway && Array.isArray(element.geometry) && element.geometry.length > 1) {
+          const coords = element.geometry.map(point => [point.lat, point.lon]);
+          const major = ["motorway","trunk","primary"].includes(tags.highway);
+          L.polyline(coords, {
+            color: major ? "#d6a83e" : "#527a9b",
+            weight: major ? 4 : 2.4,
+            opacity: major ? 0.82 : 0.62,
+            lineCap: "round",
+            lineJoin: "round"
+          }).bindTooltip(tags.name || tags.ref || "طريق").addTo(osmRoads);
+        }
+        if (tags.amenity === "fuel") {
+          const lat = element.lat ?? element.center?.lat;
+          const lon = element.lon ?? element.center?.lon;
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            const label = tags.name || tags.brand || tags.operator || "محطة وقود";
+            L.circleMarker([lat, lon], {
+              radius: 7, color: "#fff", weight: 2,
+              fillColor: "#16834f", fillOpacity: 1
+            }).bindPopup("<strong>" + String(label).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])) + "</strong><br>محطة وقود — بيانات OpenStreetMap")
+              .addTo(fuelLayer);
+          }
+        }
+      }
+      statusLabel.textContent = "خريطة المحمدية والحرّاش: تم تحميل الطرق ومحطات الوقود";
+    }).catch(error => {
+      console.warn("Local OSM overlay unavailable:", error);
+      statusLabel.textContent = "الخريطة الأساسية متاحة؛ تعذر تحميل طبقة تفاصيل الطرق الآن";
+    });
+    setTimeout(() => routeMap?.invalidateSize(), 300);
   }
 
   function animate() {
@@ -1185,16 +1269,6 @@ try {
       camera.position.y = THREE.MathUtils.damp(camera.position.y, 6.5, 3, dt);
       camera.position.z = 12;
       camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
-    }
-    if (routePlayerMarker && routeMap) {
-      const routeProgress = THREE.MathUtils.clamp(distanceKm / 8, 0, 1);
-      const routePoints = [
-        [36.7517,3.1120],[36.7531,3.1200],[36.7564,3.1275],[36.7590,3.1340],
-        [36.7581,3.1400],[36.7552,3.1455],[36.7535,3.1520],[36.7550,3.1590],
-        [36.7580,3.1660],[36.7610,3.1730]
-      ];
-      const routeIndex = Math.min(routePoints.length - 1, Math.floor(routeProgress * (routePoints.length - 1)));
-      routePlayerMarker.setLatLng(routePoints[routeIndex]);
     }
     renderer.render(scene, camera);
   }
