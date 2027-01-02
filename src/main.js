@@ -142,10 +142,60 @@ try {
   const road = new THREE.Mesh(roadGeometry, asphalt);
   road.receiveShadow = true;
   scene.add(road);
-  // Limited planar reflections on roadside puddles, outside the driving line.
+  // Limited planar puddle reflections: enabled only in wet-weather mode.
+  const puddleReflectors = [];
   for(const [x,z,w,h] of [[-11.8,-118,3.4,5.8],[11.5,-286,2.8,4.6]]){
     const mirror=new Reflector(new THREE.PlaneGeometry(w,h),{clipBias:0.002,textureWidth:512,textureHeight:512,color:0x71838a});
-    mirror.rotation.x=-Math.PI/2; mirror.position.set(roadCenterX(z)+x,0.018,z); scene.add(mirror);
+    mirror.rotation.x=-Math.PI/2;
+    mirror.position.set(roadCenterX(z)+x,0.018,z);
+    mirror.visible=false;
+    scene.add(mirror);
+    puddleReflectors.push(mirror);
+  }
+
+  // GPU-friendly rain: one dynamic line-segment buffer, not hundreds of Mesh objects.
+  const rainCount = 320;
+  const rainPositions = new Float32Array(rainCount * 2 * 3);
+  let rainSeed = 73021;
+  const rainRandom = () => {
+    rainSeed = (rainSeed * 1664525 + 1013904223) >>> 0;
+    return rainSeed / 4294967296;
+  };
+  for (let i = 0; i < rainCount; i++) {
+    const x = (rainRandom() - 0.5) * 46;
+    const y = 5 + rainRandom() * 19;
+    const z = -48 + rainRandom() * 62;
+    const k = i * 6;
+    rainPositions[k] = x; rainPositions[k + 1] = y; rainPositions[k + 2] = z;
+    rainPositions[k + 3] = x - 0.10; rainPositions[k + 4] = y + 0.72; rainPositions[k + 5] = z - 0.08;
+  }
+  const rainGeometry = new THREE.BufferGeometry();
+  rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  const rainMaterial = new THREE.LineBasicMaterial({ color: 0xc9e5f2, transparent: true, opacity: 0.52, depthWrite: false });
+  const rainStreaks = new THREE.LineSegments(rainGeometry, rainMaterial);
+  rainStreaks.frustumCulled = false;
+  rainStreaks.visible = false;
+  scene.add(rainStreaks);
+  let rainActive = false;
+  function updateRain(dt) {
+    if (!rainActive) return;
+    const positions = rainGeometry.attributes.position.array;
+    for (let i = 0; i < rainCount; i++) {
+      const k = i * 6;
+      let y = positions[k + 1] - 26 * dt;
+      let z = positions[k + 2] + 7 * dt;
+      if (y < 0.25 || z > player.position.z + 16) {
+        positions[k] = player.position.x + (rainRandom() - 0.5) * 46;
+        y = 9 + rainRandom() * 17;
+        z = player.position.z - 50 + rainRandom() * 52;
+      }
+      positions[k] = positions[k] + (player.position.x - positions[k]) * Math.min(dt * 0.12, 0.02);
+      positions[k + 1] = y; positions[k + 2] = z;
+      positions[k + 3] = positions[k] - 0.10;
+      positions[k + 4] = y + 0.72;
+      positions[k + 5] = z - 0.08;
+    }
+    rainGeometry.attributes.position.needsUpdate = true;
   }
 
   // Two curved exit/merge ramps create a highway interchange silhouette.
@@ -1075,16 +1125,26 @@ try {
     nightMode = !nightMode;
     player.userData.headlamps.forEach(light=>light.intensity=nightMode?3.2:0);
     player.userData.cabinGlow.intensity=nightMode?0.35:0;
-    sun.intensity=nightMode?0.12:2.35;
+    sun.intensity=nightMode?0.28:2.1;
     nightAmbient.visible=nightMode;
     lampPosts.forEach(light=>light.intensity=nightMode?1.6:0);
     skyDome.visible=!nightMode;
     sunDisc.visible=!nightMode;
     scene.background.set(nightMode ? 0x101a32 : 0x9bb6c0);
     scene.fog.color.set(nightMode ? 0x101a32 : 0x9bb6c0);
-    sun.intensity = nightMode ? 0.28 : 2.1;
-    nightAmbient.visible = nightMode;
-    weatherButton.textContent = nightMode ? "وضع النهار" : "وضع الليل";
+    weatherButton.textContent = nightMode ? "وضع النهار" : "ليل / نهار";
+  });
+
+  const rainButton = document.querySelector("#rain-toggle");
+  rainButton?.addEventListener("click", () => {
+    rainActive = !rainActive;
+    rainStreaks.visible = rainActive;
+    puddleReflectors.forEach(reflector => reflector.visible = rainActive);
+    asphalt.roughness = rainActive ? 0.34 : 0.96;
+    asphalt.metalness = rainActive ? 0.16 : 0.025;
+    asphalt.needsUpdate = true;
+    rainButton.textContent = rainActive ? "إيقاف المطر" : "تشغيل المطر";
+    statusLabel.textContent = rainActive ? "طقس ممطر — سطح الطريق مبلل" : "توقف المطر — سطح الطريق جاف";
   });
   function playHorn() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -1478,6 +1538,7 @@ try {
       camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
     }
     statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
+    updateRain(dt);
     composer.render();
   }
 
