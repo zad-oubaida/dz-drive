@@ -884,6 +884,7 @@ try {
   }
 
   const player = makeCar(0x16734c, true, 0);
+  player.visible = false; // Reveal only the fully loaded Dacia GLB; never flash placeholder geometry.
   // Driver cockpit silhouette with animated head and steering wheel.
   const driverRig = new THREE.Group();
   const driverJacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.24,0.42,5,10),new THREE.MeshStandardMaterial({color:0x202c35,roughness:0.82}));
@@ -1011,7 +1012,7 @@ try {
     if (selectedModelIndex === 0) {
       wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
-        if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 2) return;
+        if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
         previewImportedModel = new THREE.Group();
         previewImportedModel.add(prepareLoganModel(gltf.scene));
         previewImportedModel.rotation.y = -0.62;
@@ -1123,6 +1124,7 @@ try {
         normalized.rotation.y = 0;
         player.add(normalized);
         importedPlayerModel = normalized;
+        player.visible = true;
         // Hide all procedural body/interior/wheel meshes now that the GLB is ready.
         // Keep only the dedicated indicator meshes so the turn signals still work.
         const signalMeshes = new Set(player.userData.indicatorLights || []);
@@ -1141,6 +1143,7 @@ try {
           }
           player.userData.wheels = replacement.userData.wheels;
           if (driverRig && driverRig.parent !== player) player.add(driverRig);
+          player.visible = false; // Never show the primitive fallback as the player's car.
         }
         statusLabel.textContent = "تعذر تحميل نموذج Dacia Logan؛ تم الإبقاء على النموذج الاحتياطي";
       });
@@ -1167,12 +1170,16 @@ try {
   });
 
   const traffic = [];
-  const colors = [0xd8d8d0, 0x253d79, 0xb52f25, 0xd3ad35, 0x25282a, 0xeeeeea, 0x6c7778, 0x174f3a, 0x8d8f91, 0x6b3027, 0xc4c7c5, 0x273b4d];
-  const algerianModels = ["Renault Symbol", "Peugeot 208", "Dacia Logan", "Hyundai Accent", "Volkswagen Golf", "Peugeot 301", "Renault Clio", "Dacia Sandero", "SUV", "Compact hatchback"];
+  const algerianModels = ["Dacia Logan"];
   for (let i = 0; i < 24; i++) {
     const lane = i % 3;
-    const modelIndex = i % algerianModels.length;
-    const car = makeCar(colors[i % colors.length], false, modelIndex);
+    const modelIndex = 0;
+    // Empty transform group until the real Dacia GLB is ready: no primitive traffic cars.
+    const car = new THREE.Group();
+    car.name = "Dacia Logan traffic (GLB pending)";
+    car.visible = false;
+    car.userData.wheels = [];
+    car.userData.indicatorLights = [];
     const trafficZ = -34 - Math.floor(i / 3) * 38 - (i % 3) * 13;
     car.position.set(roadCenterX(trafficZ) + lanes[lane], 0, trafficZ);
     car.userData.laneOffset = lanes[lane];
