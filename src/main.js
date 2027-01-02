@@ -1742,6 +1742,9 @@ try {
   freeWorldButton.addEventListener("click",()=>setFreeRoam(!freeRoam));
 
   const keys=new Set();
+  // Manual indicators: J = left, L = right, K = cancel. Steering input
+  // still flashes the corresponding side automatically when no manual signal is set.
+  let manualSignalDirection=0;
   // Manual clutch and five-speed transmission: hold C, tap E/Q to shift.
   let clutchPedal=0,currentGear=1,engineRpm=950,gearLock=false;
   const gearRatios=[0,3.25,2.05,1.42,1.0,0.78];
@@ -1749,6 +1752,9 @@ try {
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
     keys.add(key);
+    if (key === "j") manualSignalDirection = -1;
+    else if (key === "l") manualSignalDirection = 1;
+    else if (key === "k") manualSignalDirection = 0;
   });
   addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
   addEventListener("blur", () => keys.clear());
@@ -2132,7 +2138,7 @@ try {
     }
     const driverSteer = player.userData.steeringAngle || 0;
     // Turn signals blink on the side the driver is steering toward.
-    const playerSignal = Math.abs(steering) > 0 ? Math.sign(steering) : 0;
+    const playerSignal = manualSignalDirection || (Math.abs(steering) > 0 ? Math.sign(steering) : 0);
     player.userData.signalDirection = playerSignal;
     player.userData.signalUntil = playerSignal ? elapsed + 0.18 : 0;
     const blinkOn = Math.floor(elapsed * 2.8) % 2 === 0;
