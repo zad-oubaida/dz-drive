@@ -663,6 +663,45 @@ try {
     const clusterTexture=new THREE.CanvasTexture(clusterCanvas);
     const cluster=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.27),new THREE.MeshBasicMaterial({map:clusterTexture}));
     cluster.position.set(-0.38,1.17,0.78);car.add(cluster);
+
+    // Fine exterior details: wipers, antenna, fuel door, exhaust, brake calipers,
+    // tyre tread, side repeaters, rear reflectors and window demister lines.
+    const rubberMat=new THREE.MeshStandardMaterial({color:0x101516,roughness:0.94});
+    const metalDetail=new THREE.MeshStandardMaterial({color:0x879092,metalness:0.82,roughness:0.28});
+    const amberLens=new THREE.MeshPhysicalMaterial({color:0xffa52c,emissive:0x6b2800,roughness:0.22,clearcoat:0.8});
+    const redReflector=new THREE.MeshStandardMaterial({color:0x9e2521,emissive:0x260504,roughness:0.28});
+    for(const side of [-1,1]){
+      const wiper=new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.34,0.018,0.045),rubberMat);
+      wiper.position.set(side*profile.cabinW*0.19,1.105,profile.cabinL*0.36);wiper.rotation.y=side*0.12;car.add(wiper);
+      const repeater=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.075,0.16),amberLens);
+      repeater.position.set(side*profile.width*0.505,0.91,0.78);car.add(repeater);
+      const sill=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.075,profile.length*0.48),rubberMat);
+      sill.position.set(side*profile.width*0.49,0.48,-0.08);car.add(sill);
+      const reflector=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.12,0.055),redReflector);
+      reflector.position.set(side*profile.width*0.47,0.64,-profile.length*0.49);car.add(reflector);
+      const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.065,0.12,12),metalDetail);
+      exhaust.rotation.x=Math.PI/2;exhaust.position.set(side*0.48,0.39,-profile.length/2-0.105);car.add(exhaust);
+    }
+    const antennaBase=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.045,0.22),rubberMat);
+    antennaBase.position.set(0,profile.cabinY+profile.cabinH*0.55,-0.82);car.add(antennaBase);
+    const antenna=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.22,8),rubberMat);
+    antenna.position.set(0,profile.cabinY+profile.cabinH*0.55+0.12,-0.82);car.add(antenna);
+    const fuelDoor=new THREE.Mesh(new THREE.CircleGeometry(0.095,16),material(0x30383a,0.72));
+    fuelDoor.position.set(profile.width*0.502,0.91,-profile.length*0.34);fuelDoor.rotation.y=Math.PI/2;car.add(fuelDoor);
+    for(const wheelData of car.userData.wheels){
+      const wheel=wheelData.mesh;
+      const caliper=new THREE.Mesh(new THREE.BoxGeometry(0.075,0.19,0.12),new THREE.MeshStandardMaterial({color:0x9b392b,metalness:0.25,roughness:0.55}));
+      caliper.position.set(wheel.position.x*0.56,0.02,0.15);wheel.add(caliper);
+      for(let tread=0;tread<12;tread++){
+        const groove=new THREE.Mesh(new THREE.BoxGeometry(0.245,0.012,0.018),rubberMat);
+        groove.position.set(0,0.375,0);groove.rotation.y=tread*Math.PI/6;wheel.add(groove);
+      }
+    }
+    for(let line=0;line<7;line++){
+      const demister=new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.72,0.009,0.012),metalDetail);
+      demister.position.set(0,profile.cabinY+0.08,-0.12-profile.cabinL*0.47+line*0.035);
+      demister.rotation.x=0.18;car.add(demister);
+    }
     return car;
   }
 
