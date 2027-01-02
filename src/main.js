@@ -3,6 +3,7 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
+const speedNeedle = document.querySelector("#speed-needle");
 const statusLabel = document.querySelector("#status");
 const errorLabel = document.querySelector("#error");
 const distanceLabel = document.querySelector("#distance");
@@ -1850,6 +1851,7 @@ try {
     }
 
     speedLabel.textContent = Math.round(speed);
+    if (speedNeedle) speedNeedle.style.transform = `translateX(-50%) rotate(${-90 + THREE.MathUtils.clamp(speed / 220, 0, 1) * 180}deg)`;
     const cameraRoadX = roadCenterX(player.position.z - 13);
     if (freeRoam) {
       const behindX = player.position.x - Math.sin(heading) * 10;
