@@ -1538,13 +1538,6 @@ try {
     strip.position.set(0,2.0+level*4.3,12.62);
     mosque.add(strip); mosqueStrips.push(strip);
   }
-  const mosqueLantern = new THREE.Mesh(new THREE.SphereGeometry(0.48,12,8),
-    new THREE.MeshStandardMaterial({ color: 0xffd9a6, emissive: warm2700K, emissiveIntensity: 0 }));
-  mosqueLantern.position.set(23,40.1,0); minaret.add(mosqueLantern);
-  const mosqueLanternLight = new THREE.PointLight(warm2700K,0,12,2);
-  mosqueLanternLight.position.copy(mosqueLantern.position); minaret.add(mosqueLanternLight);
-  const mosqueDomeLight = new THREE.PointLight(warm2700K,0,19,2);
-  mosqueDomeLight.position.set(0,15.0,0); mosque.add(mosqueDomeLight);
   const domeCrescent = new THREE.Mesh(new THREE.ConeGeometry(0.45,2.4,8),mosqueTrim);
   domeCrescent.position.set(0,20.1,0); mosque.add(domeCrescent);
   for(let side=-1;side<=1;side+=2){
@@ -1564,6 +1557,13 @@ try {
   }
   const spire = new THREE.Mesh(new THREE.ConeGeometry(2.5,7,4),mosqueTrim);
   spire.position.y=39.5; minaret.add(spire);
+  const mosqueLantern = new THREE.Mesh(new THREE.SphereGeometry(0.48,12,8),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a6, emissive: warm2700K, emissiveIntensity: 0 }));
+  mosqueLantern.position.set(0,40.1,0); minaret.add(mosqueLantern);
+  const mosqueLanternLight = new THREE.PointLight(warm2700K,0,12,2);
+  mosqueLanternLight.position.copy(mosqueLantern.position); minaret.add(mosqueLanternLight);
+  const mosqueDomeLight = new THREE.PointLight(warm2700K,0,19,2);
+  mosqueDomeLight.position.set(0,15.0,0); mosque.add(mosqueDomeLight);
   minaret.position.set(23,0,-146); mosque.add(minaret);
   mosque.position.set(0,terrainHeight(0,-146),-146);
   freeWorld.add(mosque);
