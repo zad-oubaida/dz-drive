@@ -985,7 +985,7 @@ try {
     size = bounds.getSize(new THREE.Vector3());
     const fitScale = Math.min(4.05 / Math.max(size.z,0.001),1.92 / Math.max(size.x,0.001),1.8 / Math.max(size.y,0.001));
     // Slightly enlarge the imported Logan while keeping it within a safe road footprint.
-    const scale = fitScale * 1.10;
+    const scale = fitScale * 1.18;
     model.scale.setScalar(scale);
     model.updateMatrixWorld(true);
     bounds = new THREE.Box3().setFromObject(model);
@@ -1100,7 +1100,7 @@ try {
       const request = ++importedModelRequest;
       statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
-        if (request !== importedModelRequest || selectedModelIndex !== 2) return;
+        if (request !== importedModelRequest || selectedModelIndex !== 0) return;
         const model = prepareLoganModel(gltf.scene);
         // Keep imported GLB meshes inside the render frustum and retain authored PBR materials.
         model.traverse((node) => {
