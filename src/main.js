@@ -49,7 +49,8 @@ try {
   const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
   sun.position.set(-42, 62, 28);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3.2;
   sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
   sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
   sun.shadow.bias = -0.00018;
@@ -114,6 +115,68 @@ try {
   roadTexture.colorSpace = THREE.SRGBColorSpace;
   asphalt.map = roadTexture;
   asphalt.roughness = 0.96;
+
+  // Procedural PBR surface maps: height/bump, roughness and tangent-space normal.
+  // Generated locally so the road has no external texture dependency.
+  const surfaceCanvas = document.createElement("canvas");
+  surfaceCanvas.width = 256; surfaceCanvas.height = 256;
+  const surfaceCtx = surfaceCanvas.getContext("2d");
+  const surfacePixels = surfaceCtx.createImageData(256, 256);
+  let surfaceSeed = 481516;
+  const surfaceRand = () => {
+    surfaceSeed = (surfaceSeed * 1664525 + 1013904223) >>> 0;
+    return surfaceSeed / 4294967296;
+  };
+  const heightValues = new Float32Array(256 * 256);
+  for (let i = 0; i < heightValues.length; i++) {
+    const coarse = surfaceRand();
+    const fine = surfaceRand();
+    heightValues[i] = 0.42 + coarse * 0.32 + fine * 0.26;
+    const value = Math.round(heightValues[i] * 255);
+    const p = i * 4;
+    surfacePixels.data[p] = value;
+    surfacePixels.data[p + 1] = value;
+    surfacePixels.data[p + 2] = value;
+    surfacePixels.data[p + 3] = 255;
+  }
+  surfaceCtx.putImageData(surfacePixels, 0, 0);
+  const heightTexture = new THREE.CanvasTexture(surfaceCanvas);
+  heightTexture.wrapS = heightTexture.wrapT = THREE.RepeatWrapping;
+  heightTexture.repeat.set(2, 24);
+  heightTexture.generateMipmaps = true;
+  heightTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  heightTexture.magFilter = THREE.LinearFilter;
+  const roughnessTexture = heightTexture.clone();
+  roughnessTexture.needsUpdate = true;
+  const normalCanvas = document.createElement("canvas");
+  normalCanvas.width = 256; normalCanvas.height = 256;
+  const normalCtx = normalCanvas.getContext("2d");
+  const normalPixels = normalCtx.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const left = heightValues[y * 256 + ((x + 255) % 256)];
+      const right = heightValues[y * 256 + ((x + 1) % 256)];
+      const up = heightValues[((y + 255) % 256) * 256 + x];
+      const down = heightValues[((y + 1) % 256) * 256 + x];
+      const nx = (left - right) * 1.7;
+      const ny = (up - down) * 1.7;
+      const length = Math.hypot(nx, ny, 1) || 1;
+      const p = (y * 256 + x) * 4;
+      normalPixels.data[p] = Math.round((nx / length * 0.5 + 0.5) * 255);
+      normalPixels.data[p + 1] = Math.round((ny / length * 0.5 + 0.5) * 255);
+      normalPixels.data[p + 2] = Math.round((1 / length * 0.5 + 0.5) * 255);
+      normalPixels.data[p + 3] = 255;
+    }
+  }
+  normalCtx.putImageData(normalPixels, 0, 0);
+  const roadNormalTexture = new THREE.CanvasTexture(normalCanvas);
+  roadNormalTexture.wrapS = roadNormalTexture.wrapT = THREE.RepeatWrapping;
+  roadNormalTexture.repeat.set(2, 24);
+  asphalt.bumpMap = heightTexture;
+  asphalt.bumpScale = 0.035;
+  asphalt.roughnessMap = roughnessTexture;
+  asphalt.normalMap = roadNormalTexture;
+  asphalt.normalScale.set(0.22, 0.22);
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
   // Curved highway centerline; roadYaw aligns markings and barriers to its tangent.
   // Wider S-bends: a stronger primary curve plus a shorter secondary wave creates visible, smooth highway turns.
@@ -139,15 +202,18 @@ try {
   roadGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(roadUvs, 2));
   roadGeometry.setIndex(roadIndices);
   roadGeometry.computeVertexNormals();
+  roadGeometry.computeBoundingSphere();
+  asphalt.side = THREE.DoubleSide;
   const road = new THREE.Mesh(roadGeometry, asphalt);
+  road.frustumCulled = false;
   road.receiveShadow = true;
   scene.add(road);
   // Limited planar puddle reflections: enabled only in wet-weather mode.
   const puddleReflectors = [];
   for(const [x,z,w,h] of [[-11.8,-118,3.4,5.8],[11.5,-286,2.8,4.6]]){
-    const mirror=new Reflector(new THREE.PlaneGeometry(w,h),{clipBias:0.002,textureWidth:512,textureHeight:512,color:0x71838a});
-    mirror.rotation.x=-Math.PI/2;
-    mirror.position.set(roadCenterX(z)+x,0.018,z);
+    const mirror=new Reflector(new THREE.PlaneGeometry(w,h),{clipBias:0.001,textureWidth:384,textureHeight:384,color:0x71838a});
+    mirror.rotation.set(-Math.PI/2, roadYaw(z), 0);
+    mirror.position.set(roadCenterX(z)+x,0.022,z);
     mirror.visible=false;
     scene.add(mirror);
     puddleReflectors.push(mirror);
@@ -508,12 +574,13 @@ try {
     shellShape.lineTo(-halfW, radius);
     shellShape.quadraticCurveTo(-halfW, 0, -halfW + radius, 0);
     const shellGeometry = new THREE.ExtrudeGeometry(shellShape, {
-      depth: profile.length - 0.24, bevelEnabled: true, bevelSegments: 3,
-      steps: 1, bevelSize: 0.055, bevelThickness: 0.055, curveSegments: 5
+      depth: profile.length - 0.24, bevelEnabled: true, bevelSegments: 6,
+      steps: 1, bevelSize: 0.055, bevelThickness: 0.055, curveSegments: 12
     });
     shellGeometry.translate(0, 0.42, -(profile.length - 0.24) / 2);
     const body = new THREE.Mesh(shellGeometry, new THREE.MeshPhysicalMaterial({
-      color, roughness: 0.24, metalness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.18
+      color, roughness: 0.24, metalness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.18,
+      roughnessMap: roughnessTexture, bumpMap: heightTexture, bumpScale: 0.012
     }));
     body.castShadow = true;
     body.receiveShadow = true;
@@ -607,7 +674,7 @@ try {
     // Wheel-arch lips add definition around each tyre.
     for (const x of [-wheelX, wheelX]) {
       for (const z of [-wheelZ, wheelZ]) {
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.43,0.055,7,18,Math.PI),material(0x202729,0.48));
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.43,0.055,12,32,Math.PI),material(0x202729,0.48));
         arch.rotation.y=Math.PI/2;
         arch.position.set(x*0.94,0.49,z);
         car.add(arch);
@@ -617,17 +684,17 @@ try {
       for (const z of [-wheelZ, wheelZ]) {
         const wheel = new THREE.Group();
         wheel.position.set(x, 0.43, z);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 20), dark);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.24, 40), dark);
         tire.rotation.z = Math.PI / 2;
         tire.castShadow = true;
         wheel.add(tire);
         const rimMetal = new THREE.MeshStandardMaterial({ color: 0xb8c1c3, metalness: 0.88, roughness: 0.2 });
         const rimDark = material(0x30383b, 0.38);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.255, 24), rimMetal);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.255, 40), rimMetal);
         rim.rotation.z = Math.PI / 2;
         rim.position.x = x * 0.012;
         wheel.add(rim);
-        const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.26, 20), material(0x697174, 0.48));
+        const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.26, 32), material(0x697174, 0.48));
         brakeDisc.rotation.z = Math.PI / 2;
         brakeDisc.position.x = x * 0.018;
         wheel.add(brakeDisc);
