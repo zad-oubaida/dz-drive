@@ -1301,7 +1301,7 @@ try {
     h += 8 * gaussian(x,z,-8,178,155,82);
     // Valleys cut through the hills toward the coast (wadi drainage).
     const wadiX = 96 + 0.16 * (z-20) + 10*Math.sin(z*0.012);
-    const wadi = Math.exp(-((x-wadiX)/13)**2);
+    const wadi = Math.exp(-(((x-wadiX)/13)**2));
     h -= wadi * 5.2 * THREE.MathUtils.smoothstep(z,-150,90);
     // Smoothly blend the terrain back to the flat developed corridor.
     const urbanBlend = THREE.MathUtils.smoothstep(Math.abs(x),68,92)
