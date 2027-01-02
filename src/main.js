@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
@@ -1332,93 +1331,8 @@ try {
       wikiStatus.textContent="تعذر تحميل صورة مناسبة حالياً؛ نموذج 3D متاح.";
     }
   }
-  const garageSavedVisibility = new Map();
-  let previewImportedModel = null;
-  let previewModelRequest = 0;
-  function prepareLoganModel(source) {
-    const model = source.clone(true);
-    // Upgrade imported Logan materials to physically based finishes while preserving
-    // all authored GLB maps (including any baked ambient-occlusion maps).
-    model.traverse((node) => {
-      if (!node.isMesh) return;
-      // Every authored exterior component must remain renderable, including small
-      // trim, mirrors, lamps, handles and wheel details in the GLB.
-      node.visible = true;
-      node.frustumCulled = false;
-      node.castShadow = true;
-      node.receiveShadow = true;
-      const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
-      const upgraded = sourceMaterials.map((sourceMaterial) => {
-        if (!sourceMaterial) return sourceMaterial;
-        const mat = new THREE.MeshPhysicalMaterial();
-        mat.copy(sourceMaterial);
-        // Prevent opaque body panels from disappearing due to one-sided source faces.
-        mat.side = THREE.DoubleSide;
-        const label = String(sourceMaterial.name || node.name || "").toLowerCase();
-        const isGlass = /glass|window|windshield|windscreen|glazing/.test(label);
-        const isRubber = /rubber|tyre|tire/.test(label);
-        const isMetal = /chrome|steel|metal|rim|grille|exhaust/.test(label);
-        const isCarbon = /carbon|fiber|fibre/.test(label);
-        if (isGlass) {
-          mat.color.set(0x9eb9c4);
-          mat.roughness = 0.16;
-          mat.metalness = 0.08;
-          mat.clearcoat = 0.85;
-          mat.clearcoatRoughness = 0.08;
-        } else if (isRubber) {
-          mat.color.set(0x17191a);
-          mat.roughness = 0.88;
-          mat.metalness = 0.02;
-          mat.clearcoat = 0.02;
-        } else if (isMetal) {
-          mat.metalness = 0.82;
-          mat.roughness = 0.24;
-          mat.clearcoat = 0.32;
-        } else if (isCarbon) {
-          mat.metalness = 0.42;
-          mat.roughness = 0.34;
-          mat.clearcoat = 0.48;
-          mat.clearcoatRoughness = 0.2;
-        } else {
-          // Automotive clear-coated paint: retain the GLB's base colour and maps.
-          mat.metalness = Math.max(mat.metalness || 0, 0.28);
-          mat.roughness = THREE.MathUtils.clamp(mat.roughness ?? 0.42, 0.2, 0.48);
-          mat.clearcoat = 0.9;
-          mat.clearcoatRoughness = 0.16;
-          mat.envMapIntensity = Math.max(mat.envMapIntensity || 0, 1.35);
-        }
-        mat.needsUpdate = true;
-        return mat;
-      });
-      node.material = Array.isArray(node.material) ? upgraded : upgraded[0];
-    });
-    model.updateMatrixWorld(true);
-    let bounds = new THREE.Box3().setFromObject(model);
-    let size = bounds.getSize(new THREE.Vector3());
-    // GLB assets may be authored along X or Z. Rotate the longest horizontal
-    // axis into the game's forward (+Z) direction before fitting the vehicle.
-    if (size.x > size.z) model.rotation.y = Math.PI / 2;
-    model.updateMatrixWorld(true);
-    bounds = new THREE.Box3().setFromObject(model);
-    size = bounds.getSize(new THREE.Vector3());
-    const fitScale = Math.min(4.05 / Math.max(size.z,0.001),1.92 / Math.max(size.x,0.001),1.8 / Math.max(size.y,0.001));
-    // Slightly enlarge the imported Logan while keeping it within a safe road footprint.
-    const scale = fitScale * 1.18;
-    model.scale.setScalar(scale);
-    model.updateMatrixWorld(true);
-    bounds = new THREE.Box3().setFromObject(model);
-    const center = bounds.getCenter(new THREE.Vector3());
-    model.position.x -= center.x;
-    // Keep the lowest tyre/body point just above the road plane (Y=0).
-    // A tiny physical clearance avoids z-fighting without making the car appear airborne.
-    model.position.y -= bounds.min.y - 0.025;
-    model.position.z -= center.z;
-    return model;
-  }
   function refreshGarage() {
     if (previewCar) scene.remove(previewCar);
-    if (previewImportedModel) { scene.remove(previewImportedModel); previewImportedModel = null; }
-    const request = ++previewModelRequest;
     previewCar = makeCar(vehicleColors[selectedModelIndex], false, selectedModelIndex);
     previewCar.position.set(0,0,0);
     previewCar.rotation.y = -0.62;
@@ -1435,24 +1349,6 @@ try {
     garageInfo.use.textContent = profile.use;
     garageInfo.model.textContent = profile.model;
     loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
-    if (selectedModelIndex === 0) {
-      wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
-      loadDaciaLoganScene().then((source) => {
-        if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
-        // Keep the complete showroom exterior visible; the source GLB currently
-        // contains an exposed chassis and is not suitable as the visible vehicle.
-        if (previewCar.userData.interiorGroup) {
-          previewCar.remove(previewCar.userData.interiorGroup);
-        }
-        previewCar.visible = true;
-        wikiStatus.textContent = "معاينة Dacia Logan — هيكل خارجي كامل";
-      }).catch((error) => {
-        console.error("Garage Dacia Logan preview failed:", error);
-        if (request === previewModelRequest) {
-          previewCar.visible = true;
-          wikiStatus.textContent = "تعذر تحميل المجسم الأصلي؛ تظهر سيارة المعاينة الاحتياطية";
-        }
-      });
     }
   }
   function openGarage() {
@@ -1494,21 +1390,6 @@ try {
     camera.position.set(player.position.x,6.5,12);
     statusLabel.textContent = "تم اختيار " + vehicleNames[selectedModelIndex];
   }
-  let importedPlayerModel = null;
-  let importedModelRequest = 0;
-  const vehicleLoader = new GLTFLoader();
-  // Resolve the asset relative to this module so GitHub Pages subpaths cannot break it.
-  const daciaLoganUrl = new URL("../dacia_logan.glb", import.meta.url).href;
-  let daciaLoganLoadPromise = null;
-  function loadDaciaLoganScene() {
-    if (!daciaLoganLoadPromise) {
-      daciaLoganLoadPromise = new Promise((resolve, reject) => {
-        vehicleLoader.load(daciaLoganUrl, (gltf) => resolve(gltf.scene), undefined, reject);
-      });
-    }
-    // Each consumer receives its own scene graph while the 4.3 MB GLB downloads once.
-    return daciaLoganLoadPromise.then((source) => source.clone(true));
-  }
   function applySelectedVehicle() {
     const replacement = makeCar(vehicleColors[selectedModelIndex], true, selectedModelIndex);
     // Keep a snapshot: adding children to player removes them from replacement.children.
@@ -1542,10 +1423,6 @@ try {
     if (!useImportedLogan && driverRig && driverRig.parent !== player) player.add(driverRig);
     if (useImportedLogan && driverRig && driverRig.parent === player) player.remove(driverRig);
     player.add(...headlamps, cabinGlow);
-    if (importedPlayerModel) {
-      player.remove(importedPlayerModel);
-      importedPlayerModel = null;
-    }
     if (selectedModelIndex === 0) {
       // Use the complete exterior model instead of the incomplete chassis GLB.
       // The imported asset remains available for later replacement after validation.
@@ -1578,12 +1455,10 @@ try {
   for (let i = 0; i < 12; i++) {
     const lane = i % 3;
     const modelIndex = 0;
-    // Empty transform group until the real Dacia GLB is ready: no primitive traffic cars.
-    const car = new THREE.Group();
-    car.name = "Dacia Logan traffic (GLB pending)";
-    car.visible = false;
-    car.userData.wheels = [];
-    car.userData.indicatorLights = [];
+    const car = makeCar(vehicleColors[0], false, 0);
+    car.name = "Dacia Logan traffic vehicle";
+    car.visible = true;
+    car.userData.indicatorLights = car.userData.indicatorLights || [];
     const trafficZ = -42 - Math.floor(i / 3) * 58 - (i % 3) * 9;
     car.position.set(roadCenterX(trafficZ) + lanes[lane], 0, trafficZ);
     car.userData.laneOffset = lanes[lane];
@@ -1598,36 +1473,6 @@ try {
     traffic.push(car);
   }
 
-  // Use the same real Dacia Logan GLB for every traffic vehicle.
-  // Procedural placeholder cars are removed instead of being left as toy-like boxes.
-  loadDaciaLoganScene().then((source) => {
-    const daciaTrafficTemplate = prepareLoganModel(source);
-    daciaTrafficTemplate.traverse((node) => {
-      if (!node.isMesh) return;
-      node.frustumCulled = false;
-      node.castShadow = false;
-      node.receiveShadow = true;
-      if (Array.isArray(node.material)) {
-        node.material.forEach((mat) => { if (mat) mat.needsUpdate = true; });
-      } else if (node.material) {
-        node.material.needsUpdate = true;
-      }
-    });
-    for (const car of traffic) {
-      const realDacia = daciaTrafficTemplate.clone(true);
-      realDacia.name = "Dacia Logan traffic vehicle";
-      car.clear();
-      car.add(realDacia);
-      car.userData.wheels = [];
-      car.userData.indicatorLights = [];
-      car.userData.displayName = "Dacia Logan";
-      car.visible = true;
-    }
-  }).catch((error) => {
-    console.error("Traffic Dacia Logan GLB load failed:", error);
-    // Traffic remains hidden if its shared source asset is unavailable.
-    for (const car of traffic) car.visible = false;
-  });
 
 
   // First open-world district: a compact Algerian coastal town with connected streets.
