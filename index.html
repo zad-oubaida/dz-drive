@@ -27,12 +27,12 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 .stat-box strong{display:block;font:24px 'Russo One',sans-serif}
 .stat-box span{font-size:13px;color:var(--cyan)}
 
-.speedometer{position:absolute;z-index:2;left:50%;bottom:max(54px,env(safe-area-inset-bottom));width:190px;height:190px;translate:-50% 0;border-radius:50%;pointer-events:none;direction:ltr;background:radial-gradient(circle,var(--ink) 58%,transparent 59%),conic-gradient(from 225deg,var(--green),var(--yellow) 140deg,var(--red) 270deg,#ffffff14 0);box-shadow:0 0 35px #19e6ff66}
-.speedometer-face{position:absolute;inset:16px;border-radius:50%}
+.speedometer{position:absolute;z-index:2;left:14px;bottom:max(218px,calc(env(safe-area-inset-bottom) + 205px));width:132px;height:132px;translate:0 0;border-radius:50%;pointer-events:none;direction:ltr;background:radial-gradient(circle,var(--ink) 58%,transparent 59%),conic-gradient(from 225deg,var(--green),var(--yellow) 140deg,var(--red) 270deg,#ffffff14 0);box-shadow:0 0 22px #19e6ff55}
+.speedometer-face{position:absolute;inset:10px;border-radius:50%}
 .speedometer-ticks{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 225deg,#fff 0 1deg,transparent 1deg 27deg);mask:radial-gradient(circle,transparent 63%,#000 64%)}
-.speedometer-needle{position:absolute;left:calc(50% - 2px);bottom:50%;width:4px;height:68px;background:linear-gradient(var(--red),#ff1f4b22);transform-origin:50% 100%;transform:rotate(-135deg);filter:drop-shadow(0 0 6px var(--red))}
+.speedometer-needle{position:absolute;left:calc(50% - 2px);bottom:50%;width:4px;height:48px;background:linear-gradient(var(--red),#ff1f4b22);transform-origin:50% 100%;transform:rotate(-135deg);filter:drop-shadow(0 0 6px var(--red))}
 .speedometer-hub{position:absolute;inset:calc(50% - 8px);border-radius:50%;background:#fff}
-.speed-value{position:absolute;inset:auto 0 22px;text-align:center;font:italic 36px 'Russo One',sans-serif;text-shadow:0 0 14px var(--cyan)}
+.speed-value{position:absolute;inset:auto 0 22px;text-align:center;font:italic 27px 'Russo One',sans-serif;text-shadow:0 0 14px var(--cyan)}
 .speed-unit,.speed-max{position:absolute;inset-inline:0;text-align:center;font:9px 'Russo One',sans-serif}
 .speed-unit{bottom:10px;color:var(--cyan)}.speed-max{bottom:-4px;color:var(--red)}
 
@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 
 @media(max-width:700px),(max-height:520px){
 .brand small,.hint{display:none}.brand strong{font-size:14px}.stat-box{min-width:56px}
-.speedometer{top:62px;bottom:auto;scale:.65;transform-origin:top}
+.speedometer{left:10px;top:auto;bottom:max(188px,calc(env(safe-area-inset-bottom) + 176px));width:112px;height:112px;scale:1;transform:none}.speedometer-face{inset:8px}.speedometer-needle{height:40px}.speed-value{font-size:23px;bottom:18px}
 .boost-panel{width:104px;top:90px;padding:6px;gap:4px}.boost-panel button{font-size:12px;padding:3px}
 .garage-open{top:200px}
 .steering-controls{width:132px;height:132px}
