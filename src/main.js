@@ -121,30 +121,59 @@ try {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Subtle procedural asphalt grain, generated locally (no external texture dependency).
+  // Layered asphalt: fine aggregate, compacted dark patches and faint longitudinal tyre wear.
+  // The texture is generated locally and stays lightweight for integrated GPUs.
   const roadCanvas = document.createElement("canvas");
-  roadCanvas.width = 256; roadCanvas.height = 256;
-  const roadCtx = roadCanvas.getContext("2d");
-  roadCtx.fillStyle = "#343a3a"; roadCtx.fillRect(0, 0, 256, 256);
+  roadCanvas.width = 512; roadCanvas.height = 512;
+  const roadCtx = roadCanvas.getContext("2d", { alpha: false });
+  roadCtx.fillStyle = "#292e2e";
+  roadCtx.fillRect(0, 0, 512, 512);
   let grain = 9137;
-  for (let i = 0; i < 10000; i++) {
+  const roadRand = () => {
     grain = (grain * 1664525 + 1013904223) >>> 0;
-    const x = grain % 256;
-    grain = (grain * 1664525 + 1013904223) >>> 0;
-    const y = grain % 256;
-    const shade = 48 + (grain % 48);
-    roadCtx.fillStyle = `rgba(${shade},${shade + 3},${shade + 3},0.22)`;
-    roadCtx.fillRect(x, y, 1 + (grain % 2), 1);
+    return grain / 4294967296;
+  };
+  // Broad, low-contrast aggregate variation.
+  for (let i = 0; i < 70; i++) {
+    const x = roadRand() * 512, y = roadRand() * 512;
+    const radius = 8 + roadRand() * 34;
+    const shade = 35 + Math.floor(roadRand() * 17);
+    roadCtx.fillStyle = `rgba(${shade},${shade + 3},${shade + 3},0.10)`;
+    roadCtx.beginPath(); roadCtx.ellipse(x, y, radius * 1.8, radius, roadRand() * Math.PI, 0, Math.PI * 2); roadCtx.fill();
+  }
+  // Fine stone aggregate: restrained contrast avoids a noisy or gravel-like appearance.
+  for (let i = 0; i < 42000; i++) {
+    const x = Math.floor(roadRand() * 512), y = Math.floor(roadRand() * 512);
+    const shade = 62 + Math.floor(roadRand() * 64);
+    const alpha = 0.08 + roadRand() * 0.20;
+    roadCtx.fillStyle = `rgba(${shade},${shade + 2},${shade + 2},${alpha})`;
+    roadCtx.fillRect(x, y, roadRand() > 0.82 ? 2 : 1, 1);
+  }
+  // Faint wheel-track polish and old repair seams, not bright painted stripes.
+  for (const x of [176, 336]) {
+    const gradient = roadCtx.createLinearGradient(x - 22, 0, x + 22, 0);
+    gradient.addColorStop(0, "rgba(8,12,12,0)");
+    gradient.addColorStop(0.5, "rgba(8,12,12,0.13)");
+    gradient.addColorStop(1, "rgba(8,12,12,0)");
+    roadCtx.fillStyle = gradient; roadCtx.fillRect(x - 22, 0, 44, 512);
+  }
+  for (let i = 0; i < 7; i++) {
+    const y = roadRand() * 512;
+    roadCtx.strokeStyle = "rgba(12,15,15,0.12)";
+    roadCtx.lineWidth = 1 + roadRand() * 2;
+    roadCtx.beginPath(); roadCtx.moveTo(0, y); roadCtx.lineTo(512, y + (roadRand() - 0.5) * 8); roadCtx.stroke();
   }
   const roadTexture = new THREE.CanvasTexture(roadCanvas);
   roadTexture.wrapS = roadTexture.wrapT = THREE.RepeatWrapping;
   roadTexture.repeat.set(2, 24);
   roadTexture.colorSpace = THREE.SRGBColorSpace;
+  roadTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   asphalt.map = roadTexture;
-  asphalt.roughness = 0.96;
+  asphalt.color.setHex(0x8b8f8d);
+  asphalt.roughness = 0.91;
+  asphalt.metalness = 0.015;
 
-  // Procedural PBR surface maps: height/bump, roughness and tangent-space normal.
-  // Generated locally so the road has no external texture dependency.
+  // Subtle micro-relief and varied roughness make the road read as asphalt rather than plastic.
   const surfaceCanvas = document.createElement("canvas");
   surfaceCanvas.width = 256; surfaceCanvas.height = 256;
   const surfaceCtx = surfaceCanvas.getContext("2d");
@@ -158,8 +187,9 @@ try {
   for (let i = 0; i < heightValues.length; i++) {
     const coarse = surfaceRand();
     const fine = surfaceRand();
-    heightValues[i] = 0.42 + coarse * 0.32 + fine * 0.26;
-    const value = Math.round(heightValues[i] * 255);
+    const valueNoise = 0.47 + coarse * 0.16 + fine * 0.12;
+    heightValues[i] = valueNoise;
+    const value = Math.round(valueNoise * 255);
     const p = i * 4;
     surfacePixels.data[p] = value;
     surfacePixels.data[p + 1] = value;
@@ -185,8 +215,8 @@ try {
       const right = heightValues[y * 256 + ((x + 1) % 256)];
       const up = heightValues[((y + 255) % 256) * 256 + x];
       const down = heightValues[((y + 1) % 256) * 256 + x];
-      const nx = (left - right) * 1.7;
-      const ny = (up - down) * 1.7;
+      const nx = (left - right) * 0.8;
+      const ny = (up - down) * 0.8;
       const length = Math.hypot(nx, ny, 1) || 1;
       const p = (y * 256 + x) * 4;
       normalPixels.data[p] = Math.round((nx / length * 0.5 + 0.5) * 255);
@@ -204,13 +234,13 @@ try {
   metalnessTexture.repeat.set(2, 24);
   metalnessTexture.colorSpace = THREE.NoColorSpace;
   asphalt.bumpMap = heightTexture;
-  asphalt.bumpScale = 0.035;
+  asphalt.bumpScale = 0.012;
   asphalt.roughnessMap = roughnessTexture;
   asphalt.normalMap = roadNormalTexture;
-  asphalt.normalScale.set(0.22, 0.22);
+  asphalt.normalScale.set(0.12, 0.12);
   asphalt.metalnessMap = metalnessTexture;
-  asphalt.metalness = 0.045;
-  asphalt.envMapIntensity = 0.72;
+  asphalt.metalness = 0.015;
+  asphalt.envMapIntensity = 0.32;
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
   // Curved highway centerline; roadYaw aligns markings and barriers to its tangent.
   // Wider S-bends: a stronger primary curve plus a shorter secondary wave creates visible, smooth highway turns.
