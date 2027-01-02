@@ -1015,6 +1015,55 @@ try {
   let previewModelRequest = 0;
   function prepareLoganModel(source) {
     const model = source.clone(true);
+    // Upgrade imported Logan materials to physically based finishes while preserving
+    // all authored GLB maps (including any baked ambient-occlusion maps).
+    model.traverse((node) => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
+      const upgraded = sourceMaterials.map((sourceMaterial) => {
+        if (!sourceMaterial) return sourceMaterial;
+        const mat = new THREE.MeshPhysicalMaterial();
+        mat.copy(sourceMaterial);
+        const label = String(sourceMaterial.name || node.name || "").toLowerCase();
+        const isGlass = /glass|window|windshield|windscreen|glazing/.test(label);
+        const isRubber = /rubber|tyre|tire/.test(label);
+        const isMetal = /chrome|steel|metal|rim|grille|exhaust/.test(label);
+        const isCarbon = /carbon|fiber|fibre/.test(label);
+        if (isGlass) {
+          mat.color.set(0x9eb9c4);
+          mat.roughness = 0.16;
+          mat.metalness = 0.08;
+          mat.clearcoat = 0.85;
+          mat.clearcoatRoughness = 0.08;
+        } else if (isRubber) {
+          mat.color.set(0x17191a);
+          mat.roughness = 0.88;
+          mat.metalness = 0.02;
+          mat.clearcoat = 0.02;
+        } else if (isMetal) {
+          mat.metalness = 0.82;
+          mat.roughness = 0.24;
+          mat.clearcoat = 0.32;
+        } else if (isCarbon) {
+          mat.metalness = 0.42;
+          mat.roughness = 0.34;
+          mat.clearcoat = 0.48;
+          mat.clearcoatRoughness = 0.2;
+        } else {
+          // Automotive clear-coated paint: retain the GLB's base colour and maps.
+          mat.metalness = Math.max(mat.metalness || 0, 0.28);
+          mat.roughness = THREE.MathUtils.clamp(mat.roughness ?? 0.42, 0.2, 0.48);
+          mat.clearcoat = 0.9;
+          mat.clearcoatRoughness = 0.16;
+          mat.envMapIntensity = Math.max(mat.envMapIntensity || 0, 1.35);
+        }
+        mat.needsUpdate = true;
+        return mat;
+      });
+      node.material = Array.isArray(node.material) ? upgraded : upgraded[0];
+    });
     model.updateMatrixWorld(true);
     let bounds = new THREE.Box3().setFromObject(model);
     let size = bounds.getSize(new THREE.Vector3());
