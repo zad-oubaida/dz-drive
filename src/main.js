@@ -1,4 +1,8 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { EffectComposer } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { Reflector } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js";
 import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const root = document.querySelector("#game");
@@ -35,6 +39,11 @@ try {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.prepend(renderer.domElement);
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.42,0.42,0.86);
+  bloomPass.threshold=0.84; bloomPass.strength=0.38; bloomPass.radius=0.28;
+  composer.addPass(bloomPass);
 
   scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x59634b, 1.65));
   const sun = new THREE.DirectionalLight(0xffe2b5, 2.35);
@@ -73,7 +82,7 @@ try {
   scene.add(nightAmbient);
 
   const material = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({ color, roughness });
-  const asphalt = material(0x343a3a);
+  const asphalt = new THREE.MeshStandardMaterial({color:0x343a3a,roughness:0.96,metalness:0.025});
   const lanePaint = material(0xe8e4d5);
   const grass = material(0x687c52);
   const dark = material(0x15191a);
@@ -133,6 +142,11 @@ try {
   const road = new THREE.Mesh(roadGeometry, asphalt);
   road.receiveShadow = true;
   scene.add(road);
+  // Limited planar reflections on roadside puddles, outside the driving line.
+  for(const [x,z,w,h] of [[-11.8,-118,3.4,5.8],[11.5,-286,2.8,4.6]]){
+    const mirror=new Reflector(new THREE.PlaneGeometry(w,h),{clipBias:0.002,textureWidth:512,textureHeight:512,color:0x71838a});
+    mirror.rotation.x=-Math.PI/2; mirror.position.set(roadCenterX(z)+x,0.018,z); scene.add(mirror);
+  }
 
   // Two curved exit/merge ramps create a highway interchange silhouette.
   function addRamp(points, width = 5.2) {
@@ -389,6 +403,29 @@ try {
     addRoadsideBuilding(1, z - 24, i + 1);
   }
 
+  // GPU-instanced procedural city blocks: 180 buildings in five draw calls.
+  const cityGeometry=new THREE.BoxGeometry(1,1,1);
+  const cityColors=[0xc9b99e,0xd8cbb5,0xb7b6aa,0xd0c2a9,0xb8c6c4];
+  const cityMeshes=cityColors.map(color=>new THREE.InstancedMesh(cityGeometry,new THREE.MeshStandardMaterial({color,roughness:0.88,metalness:0.015}),36));
+  const cityCounts=cityMeshes.map(()=>0), cityDummy=new THREE.Object3D();
+  for(let i=0;i<180;i++){
+    const side=i%2?1:-1,z=34-Math.floor(i/2)*4.65,offset=25+((i*17)%42);
+    const width=5+((i*7)%8),depth=5+((i*11)%9),height=4+((i*13)%19);
+    cityDummy.position.set(roadCenterX(z)+side*offset,height/2,z);
+    cityDummy.rotation.set(0,roadYaw(z)+((i%5)-2)*0.08,0);
+    cityDummy.scale.set(width,height,depth);cityDummy.updateMatrix();
+    const group=i%cityMeshes.length,index=cityCounts[group]++;
+    cityMeshes[group].setMatrixAt(index,cityDummy.matrix);
+  }
+  for(let i=0;i<cityMeshes.length;i++){cityMeshes[i].count=cityCounts[i];cityMeshes[i].instanceMatrix.needsUpdate=true;cityMeshes[i].castShadow=true;cityMeshes[i].receiveShadow=true;scene.add(cityMeshes[i]);}
+  // Repeated facade windows create lit interior depth cues.
+  const cityWindows=new THREE.InstancedMesh(new THREE.BoxGeometry(0.72,0.92,0.045),new THREE.MeshStandardMaterial({color:0x536f79,roughness:0.22,metalness:0.18,emissive:0x17242a,emissiveIntensity:0.16}),360);
+  let windowIndex=0;
+  for(let i=0;i<180;i++){const side=i%2?1:-1,z=34-Math.floor(i/2)*4.65,offset=25+((i*17)%42);for(let floor=0;floor<2;floor++){
+    cityDummy.position.set(roadCenterX(z)+side*offset+side*1.2,1.7+floor*1.65,z+2.55);cityDummy.rotation.set(0,roadYaw(z),0);cityDummy.scale.set(1,1,1);cityDummy.updateMatrix();cityWindows.setMatrixAt(windowIndex++,cityDummy.matrix);
+  }}
+  cityWindows.instanceMatrix.needsUpdate=true;scene.add(cityWindows);
+
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
     const car = new THREE.Group();
@@ -440,7 +477,7 @@ try {
     // production-car silhouette than a single opaque cabin block.
     const cabin = new THREE.Mesh(
       new THREE.BoxGeometry(profile.cabinW, profile.cabinH, profile.cabinL),
-      new THREE.MeshPhysicalMaterial({ color: 0x263b40, roughness: 0.2, metalness: 0.16, clearcoat: 0.8 })
+      new THREE.MeshPhysicalMaterial({color:0x263b40,roughness:0.12,metalness:0.2,clearcoat:1,clearcoatRoughness:0.08,transmission:0.04})
     );
     cabin.position.set(0, profile.cabinY, -0.12);
     cabin.castShadow = true;
@@ -875,7 +912,10 @@ try {
   freeWorld.visible=false;
   freeWorldButton.addEventListener("click",()=>setFreeRoam(!freeRoam));
 
-  const keys = new Set();
+  const keys=new Set();
+  // Manual clutch and five-speed transmission: hold C, tap E/Q to shift.
+  let clutchPedal=0,currentGear=1,engineRpm=950,gearLock=false;
+  const gearRatios=[0,3.25,2.05,1.42,1.0,0.78];
   addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
@@ -1094,12 +1134,20 @@ try {
 
     const accelerating = keys.has("arrowup") || keys.has("w");
     const braking = keys.has("arrowdown") || keys.has("s");
-    const nitroActive = (keys.has("shift") || keys.has(" ")) && boost > 0 && !braking;
+    const nitroActive=(keys.has("shift")||keys.has(" "))&&boost>0&&!braking;
+    clutchPedal=keys.has("c")?1:0;
+    const coupledRpm=(speed*33.6)*(gearRatios[currentGear]||0)*3.65/60;
+    engineRpm=THREE.MathUtils.clamp(THREE.MathUtils.damp(engineRpm,clutchPedal?(accelerating?4200:950):Math.max(850,coupledRpm),clutchPedal?2.5:5.5,dt),800,7200);
+    const gearEfficiency=clutchPedal?0.08:THREE.MathUtils.clamp(1-Math.abs(engineRpm-coupledRpm)/6500,0.18,1);
+    if(!keys.has("e")&&!keys.has("q"))gearLock=false;
+    if(!gearLock&&keys.has("e")){gearLock=true;if(clutchPedal)currentGear=Math.min(5,currentGear+1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
+    if(!gearLock&&keys.has("q")){gearLock=true;if(clutchPedal)currentGear=Math.max(1,currentGear-1);else statusLabel.textContent="اضغط C لفصل الكلتش قبل تبديل السرعة";}
     boost = THREE.MathUtils.clamp(boost + (nitroActive ? -30 : 12) * dt, 0, 100);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    speed += (accelerating ? 38 : -12) * dt;
-    if (nitroActive) speed += 72 * dt;
+    const gearTorque=THREE.MathUtils.clamp((engineRpm/4200)*(gearRatios[currentGear]/gearRatios[1]),0.18,1.18)*gearEfficiency;
+    speed+=(accelerating?38*gearTorque:-12)*dt;
+    if(nitroActive&&!clutchPedal)speed+=72*dt;
     if (braking) speed -= 55 * dt;
     speed = THREE.MathUtils.clamp(speed, 0, nitroActive ? 235 : 190);
     distanceKm += (speed / 3.6) * dt / 1000;
@@ -1309,15 +1357,17 @@ try {
       camera.position.z = 12;
       camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
     }
-    renderer.render(scene, camera);
+    statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
+    composer.render();
   }
 
   requestAnimationFrame(animate);
   addEventListener("resize", () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+    composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);
   });
 } catch (error) {
   errorLabel.textContent = "تعذر تشغيل اللعبة: " + error.message;
