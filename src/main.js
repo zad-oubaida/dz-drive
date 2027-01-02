@@ -963,8 +963,33 @@ try {
     }
   }
   const garageSavedVisibility = new Map();
+  let previewImportedModel = null;
+  let previewModelRequest = 0;
+  function prepareLoganModel(source) {
+    const model = source.clone(true);
+    model.updateMatrixWorld(true);
+    let bounds = new THREE.Box3().setFromObject(model);
+    let size = bounds.getSize(new THREE.Vector3());
+    // GLB assets may be authored along X or Z. Rotate the longest horizontal
+    // axis into the game's forward (+Z) direction before fitting the vehicle.
+    if (size.x > size.z) model.rotation.y = Math.PI / 2;
+    model.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(model);
+    size = bounds.getSize(new THREE.Vector3());
+    const scale = Math.min(4.05 / Math.max(size.z,0.001),1.92 / Math.max(size.x,0.001),1.8 / Math.max(size.y,0.001));
+    model.scale.setScalar(scale);
+    model.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(model);
+    const center = bounds.getCenter(new THREE.Vector3());
+    model.position.x -= center.x;
+    model.position.y -= bounds.min.y;
+    model.position.z -= center.z;
+    return model;
+  }
   function refreshGarage() {
     if (previewCar) scene.remove(previewCar);
+    if (previewImportedModel) { scene.remove(previewImportedModel); previewImportedModel = null; }
+    const request = ++previewModelRequest;
     previewCar = makeCar(vehicleColors[selectedModelIndex], false, selectedModelIndex);
     previewCar.position.set(0,0,0);
     previewCar.rotation.y = -0.62;
@@ -973,6 +998,22 @@ try {
     garageName.textContent = vehicleNames[selectedModelIndex];
     garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
     loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
+    if (selectedModelIndex === 2) {
+      wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
+      vehicleLoader.load("./dacia_logan.glb", (gltf) => {
+        if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 2) return;
+        previewImportedModel = new THREE.Group();
+        previewImportedModel.add(prepareLoganModel(gltf.scene));
+        previewImportedModel.rotation.y = -0.62;
+        previewImportedModel.position.set(0,0,0);
+        previewCar.visible = false;
+        scene.add(previewImportedModel);
+        wikiStatus.textContent = "نموذج Dacia Logan ثلاثي الأبعاد محمّل";
+      }, undefined, (error) => {
+        console.error("Garage Dacia Logan preview failed:", error);
+        if (request === previewModelRequest) wikiStatus.textContent = "تعذر تحميل المجسم؛ تظهر المعاينة الاحتياطية";
+      });
+    }
   }
   function openGarage() {
     if (garageOpen) return;
@@ -1036,20 +1077,7 @@ try {
       statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
         if (request !== importedModelRequest || selectedModelIndex !== 2) return;
-        const model = gltf.scene;
-        model.updateMatrixWorld(true);
-        let bounds = new THREE.Box3().setFromObject(model);
-        const size = bounds.getSize(new THREE.Vector3());
-        const targetLength = 4.05;
-        const targetWidth = 1.92;
-        const scale = Math.min(targetLength / Math.max(size.z,size.x), targetWidth / Math.min(size.x,size.z), 1.8 / Math.max(size.y,0.001));
-        model.scale.setScalar(scale);
-        model.updateMatrixWorld(true);
-        bounds = new THREE.Box3().setFromObject(model);
-        const center = bounds.getCenter(new THREE.Vector3());
-        model.position.x -= center.x;
-        model.position.y -= bounds.min.y;
-        model.position.z -= center.z;
+        const model = prepareLoganModel(gltf.scene);
         // Keep the imported body in the same forward (+Z) convention as game cars.
         const normalized = new THREE.Group();
         normalized.add(model);
