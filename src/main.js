@@ -738,6 +738,44 @@ try {
   const garageName = document.querySelector("#garage-car-name");
   const garageCount = document.querySelector("#garage-count");
   const garageOpenButton = document.querySelector("#garage-open");
+  const wikiImage=document.querySelector("#garage-wiki-image");
+  const wikiStatus=document.querySelector("#garage-wiki-status");
+  const wikiSource=document.querySelector("#garage-wiki-source");
+  let wikiRequestToken=0;
+  // Studio showroom: a raised plinth, metallic trim and dedicated soft lights.
+  const showroom=new THREE.Group();
+  const showroomFloor=new THREE.Mesh(new THREE.CircleGeometry(18,64),new THREE.MeshPhysicalMaterial({color:0x14221f,roughness:0.24,metalness:0.42,clearcoat:0.9}));
+  showroomFloor.rotation.x=-Math.PI/2;showroomFloor.position.y=-0.16;showroomFloor.receiveShadow=true;showroom.add(showroomFloor);
+  const showroomDeck=new THREE.Mesh(new THREE.CylinderGeometry(4.7,4.9,0.22,72),new THREE.MeshStandardMaterial({color:0x263a34,roughness:0.3,metalness:0.58}));
+  showroomDeck.position.y=-0.02;showroomDeck.receiveShadow=true;showroom.add(showroomDeck);
+  const showroomRing=new THREE.Mesh(new THREE.TorusGeometry(4.55,0.035,10,100),new THREE.MeshBasicMaterial({color:0xd8bd78}));
+  showroomRing.rotation.x=Math.PI/2;showroomRing.position.y=0.1;showroom.add(showroomRing);
+  const studioKey=new THREE.SpotLight(0xffe5c1,110,34,Math.PI/4,0.55,1.3);
+  studioKey.position.set(-5,11,7);studioKey.target.position.set(0,0,0);showroom.add(studioKey,studioKey.target);
+  const studioFill=new THREE.PointLight(0x8bc8ff,30,24,2);studioFill.position.set(6,5,-5);showroom.add(studioFill);
+  showroom.visible=false;scene.add(showroom);
+  async function loadWikipediaCarImage(name){
+    const token=++wikiRequestToken;
+    wikiImage.hidden=true;wikiSource.hidden=true;wikiStatus.hidden=false;
+    wikiStatus.textContent="جاري البحث عن صورة السيارة...";
+    const query=name+" automobile";
+    const endpoint="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent("filetype:bitmap "+query)+"&gsrnamespace=6&gsrlimit=10&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640&format=json&origin=*";
+    try{
+      const response=await fetch(endpoint);if(!response.ok)throw new Error("Wikimedia unavailable");
+      const data=await response.json();
+      const pages=Object.values(data.query?.pages||{});
+      const page=pages.find(p=>p.imageinfo?.[0]?.thumburl||p.imageinfo?.[0]?.url);
+      if(!page)throw new Error("No matching image");
+      const info=page.imageinfo[0],url=info.thumburl||info.url;
+      if(token!==wikiRequestToken)return;
+      wikiImage.src=url;wikiImage.alt="صورة مرجعية لـ "+name+" من Wikimedia Commons";
+      wikiImage.hidden=false;wikiStatus.textContent="صورة من Wikimedia Commons — "+(info.extmetadata?.LicenseShortName?.value||"راجع الترخيص");
+      wikiSource.href=info.descriptionurl||url;wikiSource.hidden=false;
+    }catch(error){
+      if(token!==wikiRequestToken)return;
+      wikiStatus.textContent="تعذر تحميل صورة مناسبة حالياً؛ نموذج 3D متاح.";
+    }
+  }
   const garageSavedVisibility = new Map();
   function refreshGarage() {
     if (previewCar) scene.remove(previewCar);
@@ -748,6 +786,7 @@ try {
     scene.add(previewCar);
     garageName.textContent = vehicleNames[selectedModelIndex];
     garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
+    loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
   }
   function openGarage() {
     if (garageOpen) return;
@@ -756,12 +795,13 @@ try {
     garageSavedVisibility.clear();
     for (const object of scene.children) {
       garageSavedVisibility.set(object, object.visible);
-      object.visible = object === previewCar || object === sun || object.isHemisphereLight;
+      object.visible = object === previewCar || object === sun || object.isHemisphereLight || object === showroom;
     }
     garageElement.hidden = false;
     garageOpenButton.hidden = true;
     camera.position.set(7.2,4.1,7.5);
     camera.lookAt(0,0.85,0);
+    showroom.visible=true;
     refreshGarage();
     camera.position.set(7.2,4.1,7.5);
     camera.lookAt(0,0.85,0);
@@ -769,6 +809,7 @@ try {
   function closeGarage() {
     if (!garageOpen) return;
     garageOpen = false;
+    showroom.visible=false;
     // The preview is temporary: remove it before restoring the driving world.
     // This prevents a newly-created showroom car from remaining at the road origin.
     if (previewCar) {
@@ -1203,7 +1244,11 @@ try {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.04);
-    if (garageOpen) { renderer.render(scene, camera); return; }
+    if (garageOpen) {
+      if(previewCar)previewCar.rotation.y+=dt*0.12;
+      composer.render();
+      return;
+    }
     elapsed += dt;
     collisionCooldown = Math.max(0, collisionCooldown - dt);
 
