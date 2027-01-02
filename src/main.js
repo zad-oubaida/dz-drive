@@ -983,7 +983,9 @@ try {
     model.updateMatrixWorld(true);
     bounds = new THREE.Box3().setFromObject(model);
     size = bounds.getSize(new THREE.Vector3());
-    const scale = Math.min(4.05 / Math.max(size.z,0.001),1.92 / Math.max(size.x,0.001),1.8 / Math.max(size.y,0.001));
+    const fitScale = Math.min(4.05 / Math.max(size.z,0.001),1.92 / Math.max(size.x,0.001),1.8 / Math.max(size.y,0.001));
+    // Slightly enlarge the imported Logan while keeping it within a safe road footprint.
+    const scale = fitScale * 1.10;
     model.scale.setScalar(scale);
     model.updateMatrixWorld(true);
     bounds = new THREE.Box3().setFromObject(model);
