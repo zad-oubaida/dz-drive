@@ -552,7 +552,16 @@ try {
   function closeGarage() {
     if (!garageOpen) return;
     garageOpen = false;
-    for (const [object, visible] of garageSavedVisibility) object.visible = visible;
+    // The preview is temporary: remove it before restoring the driving world.
+    // This prevents a newly-created showroom car from remaining at the road origin.
+    if (previewCar) {
+      scene.remove(previewCar);
+      previewCar = null;
+    }
+    for (const [object, visible] of garageSavedVisibility) {
+      if (object !== previewCar) object.visible = visible;
+    }
+    garageSavedVisibility.clear();
     garageElement.hidden = true;
     garageOpenButton.hidden = false;
     paused = false;
