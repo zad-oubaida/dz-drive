@@ -1,48 +1,154 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101b19">
-  <meta name="description" content="DZ Drive - تجربة قيادة على الطريق السريع الجزائري.">
-  <title>DZ DRIVE | قيادة جزائرية</title>
-  <link rel="stylesheet" href="./src/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07060f">
+<meta name="description" content="DZ Drive - تجربة قيادة على الطريق السريع الجزائري.">
+<title>DZ DRIVE | قيادة جزائرية</title>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#07060f;--glass:#120f24d9;--green:#00ff85;--red:#ff1f4b;--yellow:#ffd400;--cyan:#19e6ff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:#fff;font-family:Lalezar,system-ui,sans-serif}
+#game{position:fixed;inset:0;user-select:none;touch-action:none}
+canvas{display:block}
+#game>canvas,body>canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
+button{font:inherit;color:#fff;cursor:pointer;border:0;touch-action:none}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+
+.topbar{position:absolute;z-index:3;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;justify-content:space-between;pointer-events:none}
+.brand{display:flex;gap:8px;align-items:center;background:var(--yellow);color:#000;padding:6px 14px;border:3px solid #000;border-radius:8px;transform:skewX(8deg);box-shadow:0 0 22px #ffd40088;direction:ltr}
+.brand strong{display:block;font:20px 'Russo One',sans-serif;font-style:italic}
+.brand small{display:block;font:9px 'Russo One',sans-serif}
+.hud-stats{display:flex;gap:8px}
+.stat-box{min-width:76px;text-align:center;background:var(--glass);border-bottom:4px solid var(--cyan);padding:4px 10px;transform:skewX(-8deg)}
+.stat-box strong{display:block;font:24px 'Russo One',sans-serif}
+.stat-box span{font-size:13px;color:var(--cyan)}
+
+.speedometer{position:absolute;z-index:2;left:50%;bottom:max(54px,env(safe-area-inset-bottom));width:190px;height:190px;translate:-50% 0;border-radius:50%;pointer-events:none;direction:ltr;background:radial-gradient(circle,var(--ink) 58%,transparent 59%),conic-gradient(from 225deg,var(--green),var(--yellow) 140deg,var(--red) 270deg,#ffffff14 0);box-shadow:0 0 35px #19e6ff66}
+.speedometer-face{position:absolute;inset:16px;border-radius:50%}
+.speedometer-ticks{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 225deg,#fff 0 1deg,transparent 1deg 27deg);mask:radial-gradient(circle,transparent 63%,#000 64%)}
+.speedometer-needle{position:absolute;left:calc(50% - 2px);bottom:50%;width:4px;height:68px;background:linear-gradient(var(--red),#ff1f4b22);transform-origin:50% 100%;transform:rotate(-135deg);filter:drop-shadow(0 0 6px var(--red))}
+.speedometer-hub{position:absolute;inset:calc(50% - 8px);border-radius:50%;background:#fff}
+.speed-value{position:absolute;inset:auto 0 22px;text-align:center;font:italic 36px 'Russo One',sans-serif;text-shadow:0 0 14px var(--cyan)}
+.speed-unit,.speed-max{position:absolute;inset-inline:0;text-align:center;font:9px 'Russo One',sans-serif}
+.speed-unit{bottom:10px;color:var(--cyan)}.speed-max{bottom:-4px;color:var(--red)}
+
+.hint{position:absolute;top:82px;inset-inline:0;text-align:center;font-size:14px;opacity:.75;text-shadow:0 2px 4px #000;pointer-events:none;animation:bye 1s 6s forwards}
+@keyframes bye{to{opacity:0;visibility:hidden}}
+.garage-open{position:absolute;z-index:4;top:110px;left:10px;padding:9px 16px;font-size:17px;background:linear-gradient(100deg,#a100ff,var(--red));clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+
+.boost-panel{position:absolute;z-index:3;top:110px;right:10px;width:138px;display:grid;gap:6px;background:var(--glass);padding:10px;border-radius:16px 0 16px 0;border:1px solid #19e6ff55;text-align:center}
+.boost-track{height:14px;background:#000;border-radius:9px;overflow:hidden;direction:ltr}
+#boost-fill{height:100%;width:100%;background:repeating-linear-gradient(115deg,var(--cyan) 0 8px,#a100ff 8px 16px)}
+#boost-value{font:16px 'Russo One',sans-serif;color:var(--cyan)}
+.boost-panel button{padding:5px;background:#ffffff14;border-inline-start:3px solid var(--green);border-radius:4px;font-size:15px}
+.boost-panel button:hover{background:var(--green);color:#000}
+#horn{background:var(--yellow);color:#000;font-size:19px;border-radius:30px}
+
+.touch-controls{position:absolute;z-index:3;inset-inline:12px;bottom:max(52px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;direction:ltr;pointer-events:none}
+.control-btn{pointer-events:auto;transition:transform .08s,filter .08s}
+
+.steering-controls{display:flex;width:170px;height:170px;border-radius:50%;transition:rotate .15s;filter:drop-shadow(0 0 14px #19e6ff88)}
+.steering-controls .control-btn{flex:1;font-size:30px;border:16px solid #23202f;background:radial-gradient(#332d4d,#100d1c)}
+.steering-controls .control-btn:first-child{border-radius:170px 0 0 170px;border-right:2px solid var(--yellow)}
+.steering-controls .control-btn:last-child{border-radius:0 170px 170px 0;border-left:2px solid var(--yellow)}
+.steering-controls:has([data-key=arrowleft].down){rotate:-35deg}
+.steering-controls:has([data-key=arrowright].down){rotate:35deg}
+.steering-controls .down{color:var(--cyan)}
+
+.pedal-controls{display:flex;align-items:flex-end;gap:12px;perspective:500px}
+.brake-btn,.accelerate-btn{transform-origin:bottom;transform:rotateX(12deg);font-size:17px;padding-top:8px;display:flex;justify-content:center;align-items:flex-start;text-shadow:0 1px 3px #000;border-radius:14px 14px 22px 22px;border:4px solid #d9dbe6;background:repeating-linear-gradient(#0000 0 12px,#15131f 12px 19px),linear-gradient(100deg,#8b8fa3,#e9ebf5 45%,#6d7187)}
+.brake-btn{width:84px;height:104px;box-shadow:0 10px 0 #7a0c24,0 0 24px #ff1f4b99}
+.accelerate-btn{width:64px;height:160px;box-shadow:0 10px 0 #06663a,0 0 24px #00ff8599}
+.brake-btn.down,.accelerate-btn.down{transform:rotateX(38deg) translateY(8px);filter:brightness(1.35)}
+.nitro-btn{position:absolute;right:0;bottom:190px;width:82px;height:82px;border-radius:50%;font-size:20px;background:radial-gradient(circle at 35% 30%,#ff8a5c,var(--red) 55%,#7a0026);border:6px double var(--yellow);box-shadow:0 7px 0 #4d0018,0 0 30px var(--red)}
+.nitro-btn::before{content:"🔥";display:block;font-size:22px}
+.nitro-btn.down{transform:translateY(6px) scale(.94);box-shadow:0 1px 0 #4d0018,0 0 60px 14px var(--yellow)}
+#game::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:inset 0 0 110px 30px #a100ff}
+#game:has(.nitro-btn.down)::after{opacity:.85}
+
+.bottom-bar{position:absolute;z-index:3;inset:auto 0 0;display:flex;justify-content:space-between;align-items:center;padding:6px 12px max(6px,env(safe-area-inset-bottom));background:var(--glass);border-top:3px solid;border-image:repeating-linear-gradient(90deg,var(--yellow) 0 30px,#000 30px 50px) 3}
+#status{color:var(--green)}
+#reset{background:var(--red);padding:3px 16px;border-radius:4px}
+
+.garage{position:fixed;inset:0;z-index:10;background:radial-gradient(circle at 50% 55%,#0000 20%,#07060fee 80%)}
+.garage-panel{height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:16px;gap:10px;overflow:auto}
+.garage-header,.garage-footer,.garage-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.garage-header h1{font-size:clamp(34px,7vw,64px);font-weight:400;color:var(--yellow);text-shadow:3px 3px 0 var(--red)}
+.garage-kicker{color:var(--cyan);font:11px 'Russo One',sans-serif}
+#garage-close,#garage-prev,#garage-next{width:54px;height:54px;border-radius:50%;background:var(--glass);border:2px solid var(--cyan);font-size:28px}
+.garage-stage-copy{display:grid;justify-items:start;gap:4px}
+#garage-car-name{font:italic clamp(28px,6vw,52px) 'Russo One',sans-serif;text-shadow:0 0 20px var(--cyan)}
+.garage-wiki-photo{display:grid;gap:3px;max-width:230px;font-size:12px}
+.garage-wiki-photo img{width:100%;border:3px solid #fff;rotate:2deg}
+.garage-wiki-photo a{color:var(--cyan)}
+.garage-controls{justify-content:center;direction:ltr}
+#garage-start{background:var(--green);color:#000;font-size:24px;padding:10px 28px;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)}
+#error{position:fixed;z-index:20;top:45%;inset-inline:10%;background:var(--red);text-align:center;border-radius:8px}
+#error:not(:empty){padding:14px}
+
+@media(max-width:700px),(max-height:520px){
+.brand small,.hint{display:none}.brand strong{font-size:14px}.stat-box{min-width:56px}
+.speedometer{top:62px;bottom:auto;scale:.65;transform-origin:top}
+.boost-panel{width:104px;top:90px;padding:6px;gap:4px}.boost-panel button{font-size:12px;padding:3px}
+.garage-open{top:200px}
+.steering-controls{width:132px;height:132px}
+.brake-btn{width:64px;height:80px}.accelerate-btn{width:52px;height:118px}
+.nitro-btn{width:68px;height:68px;bottom:140px;font-size:16px}.pedal-controls{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-  <main id="game">
-    <div class="topbar">
-      <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
-      <div class="hud-stats"><div class="speedometer" role="img" aria-label="عداد سرعة السيارة"><div class="speedometer-face"><div class="speedometer-ticks"></div><div class="speedometer-needle" id="speed-needle"></div><div class="speedometer-hub"></div><strong class="speed-value" id="speed">0</strong><span class="speed-unit">KM/H</span><small class="speed-max">220</small></div></div><div class="stat-box"><strong id="distance">0.00</strong><span>KM</span></div><div class="stat-box"><strong id="overtakes">0</strong><span>تجاوز</span></div></div>
+<main id="game">
+  <div class="topbar">
+    <div class="brand"><span class="flag">🇩🇿</span><div><strong>DZ DRIVE</strong><small>ALGERIAN HIGHWAY</small></div></div>
+    <div class="hud-stats"><div class="stat-box"><strong id="distance">0.00</strong><span>KM</span></div><div class="stat-box"><strong id="overtakes">0</strong><span>تجاوز</span></div></div>
+  </div>
+  <div class="speedometer" role="img" aria-label="عداد سرعة السيارة"><div class="speedometer-face"><div class="speedometer-ticks"></div><div class="speedometer-needle" id="speed-needle"></div><div class="speedometer-hub"></div><strong class="speed-value" id="speed">0</strong><span class="speed-unit">KM/H</span><small class="speed-max">220</small></div></div>
+  <div class="hint">الأسهم أو WASD للقيادة · Shift أو زر نيترو للتسارع الفائق</div>
+  <button id="garage-open" class="garage-open" type="button">🚘 معرض السيارات</button>
+  <section id="garage" class="garage" hidden aria-label="معرض السيارات">
+    <div class="garage-panel">
+      <header class="garage-header"><div><span class="garage-kicker">DZ DRIVE / SHOWROOM</span><h1>اختر سيارتك</h1><p>مجموعة سيارات مألوفة على الطرق الجزائرية</p></div><button id="garage-close" type="button" aria-label="إغلاق المعرض">✕</button></header>
+      <div class="garage-stage"><div class="garage-glow"></div><div class="garage-stage-copy"><span>السيارة المختارة</span><strong id="garage-car-name">Renault Symbol</strong><small>عرض ثلاثي الأبعاد داخل صالة عرض</small><div class="garage-wiki-photo"><img id="garage-wiki-image" alt="صورة حقيقية للسيارة من Wikimedia Commons" hidden><span id="garage-wiki-status">جاري البحث عن صورة موثقة من ويكيبيديا...</span><a id="garage-wiki-source" href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" hidden>مصدر الصورة: Wikimedia Commons</a></div></div><div class="garage-controls"><button id="garage-prev" type="button" aria-label="السيارة السابقة">‹</button><span id="garage-count">01 / 10</span><button id="garage-next" type="button" aria-label="السيارة التالية">›</button></div></div>
+      <footer class="garage-footer"><span>غيّر السيارة بالأسهم أو أزرار التنقل</span><button id="garage-start" type="button">اعتماد السيارة والانطلاق</button></footer>
     </div>
-    <div class="hint">الأسهم أو WASD للقيادة · Shift أو زر نيترو للتسارع الفائق</div>
-    <button id="garage-open" class="garage-open" type="button">🚘 معرض السيارات</button>
-    <section id="garage" class="garage" hidden aria-label="معرض السيارات">
-      <div class="garage-panel">
-        <header class="garage-header"><div><span class="garage-kicker">DZ DRIVE / SHOWROOM</span><h1>اختر سيارتك</h1><p>مجموعة سيارات مألوفة على الطرق الجزائرية</p></div><button id="garage-close" type="button" aria-label="إغلاق المعرض">✕</button></header>
-        <div class="garage-stage"><div class="garage-glow"></div><div class="garage-stage-copy"><span>السيارة المختارة</span><strong id="garage-car-name">Renault Symbol</strong><small>عرض ثلاثي الأبعاد داخل صالة عرض</small><div class="garage-wiki-photo"><img id="garage-wiki-image" alt="صورة حقيقية للسيارة من Wikimedia Commons" hidden><span id="garage-wiki-status">جاري البحث عن صورة موثقة من ويكيبيديا...</span><a id="garage-wiki-source" href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" hidden>مصدر الصورة: Wikimedia Commons</a></div></div><div class="garage-controls"><button id="garage-prev" type="button" aria-label="السيارة السابقة">‹</button><span id="garage-count">01 / 10</span><button id="garage-next" type="button" aria-label="السيارة التالية">›</button></div></div>
-        <footer class="garage-footer"><span>غيّر السيارة بالأسهم أو أزرار التنقل</span><button id="garage-start" type="button">اعتماد السيارة والانطلاق</button></footer>
-      </div>
-    </section><div class="boost-panel"><span>نيترو</span><div class="boost-track"><div id="boost-fill"></div></div><strong id="boost-value">100%</strong><button id="pause" type="button">إيقاف مؤقت</button><button id="camera-toggle" type="button">الكاميرا</button><button id="free-roam" type="button">استكشاف العالم</button><button id="weather-toggle" type="button">ليل / نهار</button><button id="rain-toggle" type="button">تشغيل المطر</button><button id="horn" type="button">بوق</button></div>
-    <section class="touch-controls" aria-label="أزرار القيادة باللمس">
-      <div class="steering-controls">
-        <button class="control-btn" type="button" data-key="arrowleft" aria-label="يسار">◀</button>
-        <button class="control-btn" type="button" data-key="arrowright" aria-label="يمين">▶</button>
-      </div>
-      <div class="pedal-controls">
-        <button class="control-btn brake-btn" type="button" data-key="arrowdown">فرامل</button>
-        <button class="control-btn accelerate-btn" type="button" data-key="arrowup">تسارع</button><button class="control-btn nitro-btn" type="button" data-key="shift">نيترو</button>
-      </div>
-    </section>
-    <div class="bottom-bar"><span id="status">جاهز للانطلاق</span><button id="reset" type="button">إعادة التشغيل</button></div>
-    <div id="error" role="alert"></div>
-  </main>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
-  </script>
-  <script type="module" src="./src/main.js"></script>
+  </section>
+  <div class="boost-panel"><span>نيترو</span><div class="boost-track"><div id="boost-fill"></div></div><strong id="boost-value">100%</strong><button id="pause" type="button">إيقاف مؤقت</button><button id="camera-toggle" type="button">الكاميرا</button><button id="free-roam" type="button">استكشاف العالم</button><button id="weather-toggle" type="button">ليل / نهار</button><button id="rain-toggle" type="button">تشغيل المطر</button><button id="horn" type="button">بوق</button></div>
+  <section class="touch-controls" aria-label="أزرار القيادة باللمس">
+    <div class="steering-controls">
+      <button class="control-btn" type="button" data-key="arrowleft" aria-label="يسار">◀</button>
+      <button class="control-btn" type="button" data-key="arrowright" aria-label="يمين">▶</button>
+    </div>
+    <div class="pedal-controls">
+      <button class="control-btn brake-btn" type="button" data-key="arrowdown">فرامل</button>
+      <button class="control-btn accelerate-btn" type="button" data-key="arrowup">تسارع</button><button class="control-btn nitro-btn" type="button" data-key="shift">نيترو</button>
+    </div>
+  </section>
+  <div class="bottom-bar"><span id="status">جاهز للانطلاق</span><button id="reset" type="button">إعادة التشغيل</button></div>
+  <div id="error" role="alert"></div>
+</main>
+<script>
+// حركة الدواسات والمقود عند اللمس أو لوحة المفاتيح (شكلية فقط)
+(() => {
+  const alias = {w:'arrowup', s:'arrowdown', a:'arrowleft', d:'arrowright'};
+  const press = (key, on) => document.querySelector(`[data-key="${alias[key] || key}"]`)?.classList.toggle('down', on);
+  addEventListener('keydown', e => press(e.key.toLowerCase(), true));
+  addEventListener('keyup', e => press(e.key.toLowerCase(), false));
+  document.querySelectorAll('[data-key]').forEach(b => {
+    b.addEventListener('pointerdown', () => b.classList.add('down'));
+    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(n => b.addEventListener(n, () => b.classList.remove('down')));
+  });
+  addEventListener('blur', () => document.querySelectorAll('.down').forEach(b => b.classList.remove('down')));
+})();
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>
