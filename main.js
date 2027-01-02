@@ -269,7 +269,7 @@ function gameLoop(timestamp) {
 
   // Handle suspension compression from road features
   // Check for bumps/potholes under the car
-  const carLaneIndex = Math.round((car.x - getLanePositions(canvas.width)[0]) / (canvas.width / 4));
+  let carLaneIndex = Math.round((car.x - getLanePositions(canvas.width)[0]) / (canvas.width / 4));
   carLaneIndex = Math.max(0, Math.min(3, carLaneIndex));
   const carLaneX = getLanePositions(canvas.width)[carLaneIndex];
 
@@ -471,7 +471,7 @@ resetBtn.addEventListener('click', startGame);
 
 // Initialize CSS for new UI elements
 const style = document.createElement('style');
-style.textContent `
+style.textContent = `
   canvas {
     display: block;
     background: linear-gradient(90deg, #1a1a2e 0%, #16213e 100%);
