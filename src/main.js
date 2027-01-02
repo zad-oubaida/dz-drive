@@ -692,11 +692,33 @@ try {
 
   // Detailed Algerian urban frontage: varied mid-rise buildings with real facade
   // articulation instead of repeated featureless cube silhouettes.
-  const cityBuildingMaterials = [
-    material(0xd8c9b1,0.9), material(0xc6bba8,0.92),
-    material(0xe0d5c2,0.9), material(0xb9b6aa,0.92),
-    material(0xd2c1a8,0.9)
-  ];
+  // Lightweight plaster/albedo texture: subtle grain and weathering prevent
+  // the facades from reading as flat untextured primitives at driving distance.
+  const facadeCanvas = document.createElement("canvas");
+  facadeCanvas.width = 512; facadeCanvas.height = 512;
+  const facadeCtx = facadeCanvas.getContext("2d");
+  facadeCtx.fillStyle = "#d2c8b8"; facadeCtx.fillRect(0,0,512,512);
+  let facadeSeed = 78123;
+  const facadeRand = () => { facadeSeed = (facadeSeed * 1664525 + 1013904223) >>> 0; return facadeSeed / 4294967296; };
+  for (let i=0;i<18000;i++) {
+    const v = Math.floor(105 + facadeRand()*95);
+    facadeCtx.fillStyle = `rgba(${v},${Math.floor(v*0.97)},${Math.floor(v*0.91)},0.10)`;
+    const x=facadeRand()*512,y=facadeRand()*512;
+    facadeCtx.fillRect(x,y,1+facadeRand()*2,1+facadeRand()*2);
+  }
+  for (let i=0;i<22;i++) {
+    const x=facadeRand()*512,y=facadeRand()*512;
+    const g=facadeCtx.createLinearGradient(x,y,x+70,y+100);
+    g.addColorStop(0,"rgba(92,83,68,0.025)"); g.addColorStop(1,"rgba(92,83,68,0)");
+    facadeCtx.fillStyle=g; facadeCtx.fillRect(x,y,70,100);
+  }
+  const facadeTexture = new THREE.CanvasTexture(facadeCanvas);
+  facadeTexture.colorSpace = THREE.SRGBColorSpace;
+  facadeTexture.wrapS = facadeTexture.wrapT = THREE.RepeatWrapping;
+  facadeTexture.repeat.set(2,2);
+  const cityBuildingMaterials = [0xd8c9b1,0xc6bba8,0xe0d5c2,0xb9b6aa,0xd2c1a8].map(color =>
+    new THREE.MeshStandardMaterial({map:facadeTexture,color,roughness:0.94,metalness:0.0})
+  );
   const cityWindowMat = new THREE.MeshStandardMaterial({
     color:0x38545f,roughness:0.24,metalness:0.12,
     emissive:0x17272e,emissiveIntensity:0.12
@@ -815,7 +837,7 @@ try {
     // production-car silhouette than a single opaque cabin block.
     const cabin = new THREE.Mesh(
       new THREE.BoxGeometry(profile.cabinW, profile.cabinH, profile.cabinL),
-      new THREE.MeshPhysicalMaterial({color:0x263b40,roughness:0.12,metalness:0.2,clearcoat:1,clearcoatRoughness:0.08,transmission:0.04,transparent:true,opacity:0.24,depthWrite:false})
+      new THREE.MeshPhysicalMaterial({color:0x14252c,roughness:0.16,metalness:0.12,clearcoat:0.9,clearcoatRoughness:0.1,transmission:0,transparent:true,opacity:0.88,depthWrite:true,side:THREE.DoubleSide})
     );
     cabin.position.set(0, profile.cabinY, -0.12);
     cabin.castShadow = true;
@@ -1069,7 +1091,7 @@ try {
   }
 
   const player = makeCar(0x16734c, true, 0);
-  player.visible = false; // Reveal only the fully loaded Dacia GLB; never flash placeholder geometry.
+  player.visible = true; // Show the complete exterior car while the imported asset is being replaced.
   // Driver cockpit silhouette with animated head and steering wheel.
   const driverRig = new THREE.Group();
   const driverJacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.24,0.42,5,10),new THREE.MeshStandardMaterial({color:0x202c35,roughness:0.82}));
@@ -1255,14 +1277,13 @@ try {
       wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
       loadDaciaLoganScene().then((source) => {
         if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
-        previewImportedModel = new THREE.Group();
-        previewImportedModel.add(prepareLoganModel(source));
-        // The requested exterior-only presentation keeps the cabin contents hidden.
-        previewImportedModel.rotation.y = -0.62;
-        previewImportedModel.position.set(0,0,0);
-        previewCar.visible = false;
-        scene.add(previewImportedModel);
-        wikiStatus.textContent = "نموذج Dacia Logan ثلاثي الأبعاد محمّل";
+        // Keep the complete showroom exterior visible; the source GLB currently
+        // contains an exposed chassis and is not suitable as the visible vehicle.
+        if (previewCar.userData.interiorGroup) {
+          previewCar.remove(previewCar.userData.interiorGroup);
+        }
+        previewCar.visible = true;
+        wikiStatus.textContent = "معاينة Dacia Logan — هيكل خارجي كامل";
       }).catch((error) => {
         console.error("Garage Dacia Logan preview failed:", error);
         if (request === previewModelRequest) {
@@ -1339,9 +1360,12 @@ try {
     if (!useImportedLogan) {
       for (const child of replacementParts) player.add(child);
     } else {
-      // Keep turn indicators, but do not expose the procedural cabin contents
-      // through the imported Logan body or its glazing.
-      for (const lamp of replacement.userData.indicatorLights || []) player.add(lamp);
+      // The current external GLB is an exposed chassis rather than a complete
+      // road-ready body. Until a complete Logan asset is supplied, use the
+      // complete sculpted exterior generated below; never display the stripped chassis.
+      for (const child of replacementParts) {
+        if (child !== replacement.userData.interiorGroup) player.add(child);
+      }
     }
     player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
@@ -1359,58 +1383,11 @@ try {
       player.remove(importedPlayerModel);
       importedPlayerModel = null;
     }
-    // The repository's licensed Dacia Logan GLB is used for the selected Logan,
-    // while other showroom choices keep their existing vehicle-specific meshes.
     if (selectedModelIndex === 0) {
-      const request = ++importedModelRequest;
-      statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
-      loadDaciaLoganScene().then((source) => {
-        if (request !== importedModelRequest || selectedModelIndex !== 0) return;
-        const model = prepareLoganModel(source);
-        // Keep imported GLB meshes inside the render frustum and retain authored PBR materials.
-        model.traverse((node) => {
-          if (!node.isMesh) return;
-          node.frustumCulled = false;
-          node.castShadow = false;
-          node.receiveShadow = true;
-          if (Array.isArray(node.material)) {
-            node.material.forEach((mat) => { if (mat) mat.needsUpdate = true; });
-          } else if (node.material) {
-            node.material.needsUpdate = true;
-          }
-        });
-        // Isolate the imported asset transform from steering and suspension transforms.
-        const normalized = new THREE.Group();
-        normalized.name = "Dacia Logan GLB vehicle body";
-        normalized.add(model);
-        normalized.position.set(0, 0, 0);
-        normalized.rotation.y = 0;
-        player.add(normalized);
-        importedPlayerModel = normalized;
-        player.visible = true;
-        // Exterior-only Logan: keep the imported GLB's complete exterior visible,
-        // while removing every procedural cabin/body placeholder behind it.
-        const signalMeshes = new Set(player.userData.indicatorLights || []);
-        for (const child of replacementParts) {
-          if (child.parent === player && !signalMeshes.has(child)) {
-            child.visible = false;
-          }
-        }
-        statusLabel.textContent = "تم تحميل نموذج Dacia Logan GLB الحقيقي";
-      }).catch((error) => {
-        console.error("Dacia Logan GLB load failed:", error);
-        // Keep a complete visible fallback rather than making the player's car disappear.
-        if (request === importedModelRequest && selectedModelIndex === 0) {
-          for (const child of replacementParts) {
-            if (child.parent !== player) player.add(child);
-            child.visible = true;
-          }
-          player.userData.wheels = replacement.userData.wheels;
-          if (driverRig && driverRig.parent !== player) player.add(driverRig);
-          player.visible = true;
-        }
-        statusLabel.textContent = "تعذر تحميل المجسم الأصلي؛ تظهر الآن معاينة السيارة الاحتياطية";
-      });
+      // Use the complete exterior model instead of the incomplete chassis GLB.
+      // The imported asset remains available for later replacement after validation.
+      player.visible = true;
+      statusLabel.textContent = "Dacia Logan — هيكل خارجي كامل";
     }
   }
   // Apply the selected real vehicle on initial game load, not only after opening the garage.
