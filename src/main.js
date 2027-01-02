@@ -398,11 +398,18 @@ try {
       railSegments.push({ mesh: rail, side, z: z - 4 });
     }
   }
-  // Posts are individually positioned on the curved shoulder.
+  // Curved-shoulder delineator posts with reflective faces for readable road edges.
+  const reflectorWhite = new THREE.MeshStandardMaterial({color:0xf1eee0,emissive:0x77736a,emissiveIntensity:0.22,roughness:0.28,metalness:0.08});
+  const reflectorRed = new THREE.MeshStandardMaterial({color:0xb52d24,emissive:0x5a100c,emissiveIntensity:0.2,roughness:0.3});
   for (const side of [-1, 1]) {
     for (let z = 45; z > -430; z -= 24) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), material(0xd2d0c4));
-      post.position.set(roadCenterX(z) + side * 9.1, 0.35, z);
+      const post = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.9,0.13),material(0xd2d0c4,0.72));
+      stem.position.y=0.45;post.add(stem);
+      const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.2,0.11),side<0?reflectorWhite:reflectorRed);
+      reflector.position.set(side<0?0.075:-0.075,0.68,0);
+      post.add(reflector);
+      post.position.set(roadCenterX(z) + side * 9.1, 0, z);
       post.rotation.y = roadYaw(z);
       post.userData.roadOffset = side * 9.1;
       scene.add(post);
