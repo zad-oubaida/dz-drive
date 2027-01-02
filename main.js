@@ -3,6 +3,12 @@ import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 
 import { Reflector } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js";
 
+import { EffectComposer } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js";
+import { AfterimagePass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/AfterimagePass.js";
+import { OutputPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js";
+import { ShaderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js";
+
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
 const speedNeedle = document.querySelector("#speed-needle");
@@ -42,9 +48,11 @@ try {
   // Stable direct renderer: external post-processing modules are intentionally
   // disabled until the base scene is confirmed visible on the target browser.
   let beforeFrame = null;
+  let composer = null;
   function renderFrame() {
     beforeFrame?.();
-    renderer.render(scene, camera);
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
   }
 
   // Full lighting matrix: hemisphere base, warm key, cool fill and subtle rim.
@@ -2096,8 +2104,54 @@ float noise3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     };
     material.needsUpdate = true;
   }
+  // ضبابية الحركة (أثر زمني) ثم تدريج الألوان
+  const fx = new EffectComposer(renderer);
+  fx.addPass(new RenderPass(scene, camera));
+  const blur = new AfterimagePass(0);
+  fx.addPass(blur);
+  fx.addPass(new OutputPass());
+  fx.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+        float l = dot(c, vec3(0.299,0.587,0.114));
+        c = mix(vec3(l), c, 1.18);                       // تشبع
+        c = (c - 0.5) * 1.1 + 0.5;                       // تباين
+        c *= mix(vec3(0.9,0.98,1.12), vec3(1.12,1.02,0.9), smoothstep(0.2,0.8,l)); // ظلال باردة وإضاءة دافئة
+        c *= 1.0 - 0.35 * smoothstep(0.35, 0.8, distance(vUv, vec2(0.5)));
+        gl_FragColor = vec4(c, 1.0); }`
+  }));
+  composer = fx;
+  // أضواء ماتريكس: خمس حزم، تنطفئ الحزمة التي فيها سيارة
+  let isNight = false;
+  document.querySelector("#weather-toggle")?.addEventListener("click", () => { isNight = !isNight; });
+  const beams = [-2, -1, 0, 1, 2].map((i) => {
+    const light = new THREE.SpotLight(0xe8f0ff, 160, 60, 0.13, 0.5, 1.3);
+    light.userData.angle = i * 0.16;
+    light.visible = false;
+    scene.add(light, light.target);
+    return light;
+  });
+  const local = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0);
+  const size = new THREE.Vector2();
+
   let frames = 0;
   beforeFrame = () => {
+    renderer.getSize(size);
+    if (size.x !== fx._width || size.y !== fx._height) fx.setSize(size.x, size.y);
+    blur.uniforms.damp.value = THREE.MathUtils.clamp((speed - 60) / 220, 0, 0.72);
+    const blocked = traffic.map((car) => {
+      local.copy(car.position).sub(player.position).applyAxisAngle(axis, -player.rotation.y);
+      return car.visible && local.z < -3 && local.z > -45 ? Math.atan2(-local.x, -local.z) : null;
+    });
+    for (const light of beams) {
+      const a = light.userData.angle;
+      light.visible = isNight;
+      light.intensity = blocked.some((b) => b !== null && Math.abs(b - a) < 0.09) ? 0 : 160;
+      light.position.set(0, 1.1, -2.2).applyAxisAngle(axis, player.rotation.y).add(player.position);
+      light.target.position.set(-Math.sin(a) * 30, 0, -Math.cos(a) * 30).applyAxisAngle(axis, player.rotation.y).add(player.position);
+    }
     // نعيد المسح دوريًا لأن نماذج GLB تصل متأخرة
     if (frames++ % 120 === 0) {
       const cars = new Set();
