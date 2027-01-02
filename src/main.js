@@ -1072,13 +1072,17 @@ try {
   const STREAM_FAR = 225;
   const TRAFFIC_FAR = 285;
   function applyDistanceLod(object, distance, farLimit, shadowLimit = 85) {
-    object.visible = distance <= farLimit;
+    const shouldBeVisible = distance <= farLimit;
+    if (object.visible !== shouldBeVisible) object.visible = shouldBeVisible;
     const shadowsEnabled = distance <= shadowLimit;
-    object.traverse(child => {
-      if (!child.isMesh) return;
-      if (child.userData.lodOriginalCastShadow === undefined) child.userData.lodOriginalCastShadow = child.castShadow;
-      child.castShadow = shadowsEnabled && child.userData.lodOriginalCastShadow;
-    });
+    if (object.userData.lodShadowsEnabled !== shadowsEnabled) {
+      object.userData.lodShadowsEnabled = shadowsEnabled;
+      object.traverse(child => {
+        if (!child.isMesh) return;
+        if (child.userData.lodOriginalCastShadow === undefined) child.userData.lodOriginalCastShadow = child.castShadow;
+        child.castShadow = shadowsEnabled && child.userData.lodOriginalCastShadow;
+      });
+    }
   }
 
   function animate() {
