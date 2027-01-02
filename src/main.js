@@ -146,10 +146,6 @@ try {
   environmentTexture.colorSpace=THREE.SRGBColorSpace;
   scene.environment=environmentTexture;
   scene.environmentIntensity=1.15;
-  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(480,32,18),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false}));
-  scene.add(skyDome);
-  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:0xffe4b5}));
-  sunDisc.position.set(155,105,-290);scene.add(sunDisc);
   const nightAmbient = new THREE.HemisphereLight(0x253b68, 0x11151a, 0.45);
   nightAmbient.visible = false;
   scene.add(nightAmbient);
