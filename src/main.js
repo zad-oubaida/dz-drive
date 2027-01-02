@@ -32,6 +32,7 @@ try {
 
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   camera.position.set(0, 6.5, 12);
+  camera.lookAt(0, 0.8, -8);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
@@ -641,8 +642,10 @@ try {
     body.receiveShadow = true;
     car.add(body);
 
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.2, profile.hoodL), material(color, 0.32));
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(profile.width * 0.94, 0.2, profile.hoodL),
+      new THREE.MeshPhysicalMaterial({color,roughness:0.25,metalness:0.3,clearcoat:1,clearcoatRoughness:0.12,envMapIntensity:1.15}));
     hood.position.set(0, 1.05, profile.length * 0.34);
+    hood.castShadow = true; hood.receiveShadow = true;
     car.add(hood);
 
     // Sculpted roof and dark glass: separate surfaces create a more legible
@@ -878,6 +881,22 @@ try {
   }
 
   const player = makeCar(0x16734c, true, 0);
+  // Driver cockpit silhouette with animated head and steering wheel.
+  const driverRig = new THREE.Group();
+  const driverJacket = new THREE.Mesh(new THREE.CapsuleGeometry(0.24,0.42,5,10),new THREE.MeshStandardMaterial({color:0x202c35,roughness:0.82}));
+  driverJacket.position.set(-0.43,1.12,0.03);
+  const driverHead = new THREE.Mesh(new THREE.SphereGeometry(0.19,20,16),new THREE.MeshStandardMaterial({color:0xb9825e,roughness:0.78}));
+  driverHead.position.set(-0.43,1.48,0.10);
+  const driverHair = new THREE.Mesh(new THREE.SphereGeometry(0.192,20,12,0,Math.PI*2,0,Math.PI*0.48),new THREE.MeshStandardMaterial({color:0x202020,roughness:0.95}));
+  driverHair.position.set(-0.43,1.51,0.10);
+  const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.22,0.027,10,28),new THREE.MeshStandardMaterial({color:0x171b1c,metalness:0.35,roughness:0.45}));
+  steeringWheel.position.set(-0.43,1.12,0.68);
+  steeringWheel.rotation.x=0.28;
+  driverRig.add(driverJacket,driverHead,driverHair,steeringWheel);
+  player.add(driverRig);
+  player.userData.driverRig=driverRig;
+  player.userData.driverHead=driverHead;
+  player.userData.steeringWheel=steeringWheel;
   // Functional LED headlamps and soft road illumination for night driving.
   const headlampMat = new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffedc4,emissiveIntensity:1.4});
   const headlamps=[];
@@ -1503,6 +1522,9 @@ try {
       const bodyRoll = -player.userData.steeringAngle * THREE.MathUtils.clamp(speedMps / 24, 0.25, 1.15);
       player.rotation.z = THREE.MathUtils.damp(player.rotation.z, bodyRoll, 5.2, dt);
     }
+    const driverSteer = player.userData.steeringAngle || 0;
+    if(player.userData.driverHead) player.userData.driverHead.rotation.y=THREE.MathUtils.damp(player.userData.driverHead.rotation.y,-driverSteer*0.16,7,dt);
+    if(player.userData.steeringWheel) player.userData.steeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.steeringWheel.rotation.z,-driverSteer*0.48,9,dt);
     // Damped collision yaw impulse; steering gradually regains authority after impact.
     player.userData.collisionYawVelocity = player.userData.collisionYawVelocity || 0;
     if (!freeRoam && Math.abs(player.userData.collisionYawVelocity) > 0.001) {
@@ -1678,6 +1700,14 @@ try {
     renderer.setSize(innerWidth,innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);
+  });
+  addEventListener("error", event => {
+    errorLabel.textContent = "خطأ أثناء تشغيل اللعبة: " + (event.message || "خطأ JavaScript غير معروف");
+    errorLabel.style.display = "block";
+  });
+  addEventListener("unhandledrejection", event => {
+    errorLabel.textContent = "تعذر تحميل مورد: " + String(event.reason?.message || event.reason || "خطأ شبكة");
+    errorLabel.style.display = "block";
   });
 } catch (error) {
   errorLabel.textContent = "تعذر تشغيل اللعبة: " + error.message;
