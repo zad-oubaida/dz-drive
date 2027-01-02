@@ -646,8 +646,8 @@ try {
     const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW*0.82,profile.cabinH*0.68),windshieldMat);
     rearGlass.position.set(0,profile.cabinY,-0.12-profile.cabinL/2-0.018);
     rearGlass.rotation.y=Math.PI;rearGlass.rotation.x=0.12;car.add(rearGlass);
-    const dashboard = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.82,0.12,0.32),material(0x171d1f,0.7));
-    dashboard.position.set(0,1.12,0.52);car.add(dashboard);
+    const upperDashboardTrim = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.82,0.12,0.32),material(0x171d1f,0.7));
+    upperDashboardTrim.position.set(0,1.12,0.52);car.add(upperDashboardTrim);
 
     // Side window strips and mirrors make each silhouette read more clearly.
     for (const side of [-1, 1]) {
