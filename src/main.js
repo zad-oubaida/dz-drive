@@ -894,7 +894,9 @@ try {
       emissive: isPlayer ? 0x332000 : 0x211000,
       roughness: 0.18, clearcoat: 1
     });
-    const tailMaterial = new THREE.MeshStandardMaterial({ color: 0x9d1f1b, emissive: 0x360604, roughness: 0.25 });
+    const tailMaterial = new THREE.MeshStandardMaterial({ color: 0x9d1f1b, emissive: 0x360604, emissiveIntensity: 0.45, roughness: 0.25 });
+    const brakeLightMaterials = [];
+    const reverseLightMaterials = [];
     for (const x of [-profile.width * 0.34, profile.width * 0.34]) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.075), lampMaterial);
       lamp.position.set(x, 0.88, profile.length / 2 + 0.045);
@@ -902,6 +904,12 @@ try {
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.065), tailMaterial);
       tail.position.set(x, 0.84, -profile.length / 2 - 0.04);
       car.add(tail);
+      brakeLightMaterials.push(tailMaterial);
+      const reverseMaterial = new THREE.MeshStandardMaterial({ color: 0xeaf4f5, emissive: 0xd7f0ff, emissiveIntensity: 0, roughness: 0.22 });
+      const reverseLamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.075, 0.07), reverseMaterial);
+      reverseLamp.position.set(x * 0.72, 0.84, -profile.length / 2 - 0.078);
+      car.add(reverseLamp);
+      reverseLightMaterials.push(reverseMaterial);
       const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), new THREE.MeshStandardMaterial({color:0xffa52d,emissive:0xff7a00,emissiveIntensity:0,roughness:0.25}));
       indicator.position.set(x + Math.sign(x) * 0.2, 0.88, profile.length / 2 + 0.05);
       car.add(indicator);
@@ -937,6 +945,7 @@ try {
     const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.08,12),material(0x687174,0.42));
     steeringHub.rotation.x=Math.PI/2;steeringHub.position.set(-0.38,1.18,0.58);wheelGroup.add(steeringHub);
     interiorGroup.add(wheelGroup);
+    car.userData.cabinSteeringWheel = wheelGroup;
     for(const seatX of [-0.43,0.43]){
       const seatBase=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.18,0.52),seatMat);
       seatBase.position.set(seatX,0.94,-0.42);interiorGroup.add(seatBase);
@@ -1002,6 +1011,8 @@ try {
       car.add(rearIndicator);indicatorLights.push(rearIndicator);
     }
     car.userData.indicatorLights=indicatorLights;
+    car.userData.brakeLightMaterials = brakeLightMaterials;
+    car.userData.reverseLightMaterials = reverseLightMaterials;
     car.userData.interiorGroup = interiorGroup;
     car.userData.signalDirection=0;
     car.userData.signalUntil=0;
@@ -2053,6 +2064,10 @@ try {
     updateIndicators(player, playerSignal, true);
     if(player.userData.driverHead) player.userData.driverHead.rotation.y=THREE.MathUtils.damp(player.userData.driverHead.rotation.y,-driverSteer*0.16,7,dt);
     if(player.userData.steeringWheel) player.userData.steeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.steeringWheel.rotation.z,-driverSteer*0.48,9,dt);
+    if(player.userData.cabinSteeringWheel) player.userData.cabinSteeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.cabinSteeringWheel.rotation.z,-driverSteer*0.52,9,dt);
+    const brakeLampLevel = braking ? 3.2 : (nightMode ? 0.75 : 0.45);
+    for(const lampMaterial of player.userData.brakeLightMaterials || []) lampMaterial.emissiveIntensity=brakeLampLevel;
+    for(const lampMaterial of player.userData.reverseLightMaterials || []) lampMaterial.emissiveIntensity=0;
     // Damped collision yaw impulse; steering gradually regains authority after impact.
     player.userData.collisionYawVelocity = player.userData.collisionYawVelocity || 0;
     if (!freeRoam && Math.abs(player.userData.collisionYawVelocity) > 0.001) {
