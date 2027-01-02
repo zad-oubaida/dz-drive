@@ -103,7 +103,8 @@ try {
   asphalt.roughness = 0.96;
   // A gently winding highway, built as a subdivided mesh so the bend is real geometry.
   // Curved highway centerline; roadYaw aligns markings and barriers to its tangent.
-  const roadCenterX = (z) => 8.2 * Math.sin((z + 28) * (Math.PI * 2 / 390)) + 2.8 * Math.sin((z - 12) * (Math.PI * 4 / 390));
+  // Wider S-bends: a stronger primary curve plus a shorter secondary wave creates visible, smooth highway turns.
+  const roadCenterX = (z) => 13.5 * Math.sin((z + 28) * (Math.PI * 2 / 390)) + 5.2 * Math.sin((z - 12) * (Math.PI * 4 / 390));
   const roadYaw = (z) => Math.atan2(roadCenterX(z + 1) - roadCenterX(z - 1), 2);
   const roadPositions = [];
   const roadUvs = [];
@@ -161,6 +162,7 @@ try {
     for (let z = 45; z > -430; z -= 24) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), material(0xd2d0c4));
       post.position.set(roadCenterX(z) + side * 9.1, 0.35, z);
+      post.rotation.y = roadYaw(z);
       post.userData.roadOffset = side * 9.1;
       scene.add(post);
       roadside.push(post);
@@ -184,6 +186,7 @@ try {
       tree.add(leaf);
     }
     tree.position.set(roadCenterX(z) + x, 0, z);
+    tree.rotation.y = roadYaw(z);
     tree.userData.roadOffset = x;
     scene.add(tree);
     scenery.push(tree);
@@ -983,6 +986,7 @@ try {
       post.position.z += playerSpeed * dt;
       if (post.position.z > 32) post.position.z -= 490;
       post.position.x = roadCenterX(post.position.z) + post.userData.roadOffset;
+      post.rotation.y = roadYaw(post.position.z);
     }
     for (const rail of railSegments) {
       rail.z += playerSpeed * dt;
@@ -995,6 +999,7 @@ try {
       item.position.z += playerSpeed * dt;
       if (item.position.z > 42) item.position.z -= 490;
       item.position.x = roadCenterX(item.position.z) + item.userData.roadOffset;
+      item.rotation.y = roadYaw(item.position.z);
     }
 
     for (const car of traffic) {
