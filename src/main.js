@@ -1186,6 +1186,37 @@ try {
     traffic.push(car);
   }
 
+  // Use the same real Dacia Logan GLB for every traffic vehicle.
+  // Procedural placeholder cars are removed instead of being left as toy-like boxes.
+  vehicleLoader.load("./dacia_logan.glb", (gltf) => {
+    const daciaTrafficTemplate = prepareLoganModel(gltf.scene);
+    daciaTrafficTemplate.traverse((node) => {
+      if (!node.isMesh) return;
+      node.frustumCulled = false;
+      node.castShadow = false;
+      node.receiveShadow = true;
+      if (Array.isArray(node.material)) {
+        node.material.forEach((mat) => { if (mat) mat.needsUpdate = true; });
+      } else if (node.material) {
+        node.material.needsUpdate = true;
+      }
+    });
+    for (const car of traffic) {
+      const realDacia = daciaTrafficTemplate.clone(true);
+      realDacia.name = "Dacia Logan traffic vehicle";
+      car.clear();
+      car.add(realDacia);
+      car.userData.wheels = [];
+      car.userData.indicatorLights = [];
+      car.userData.displayName = "Dacia Logan";
+      car.visible = true;
+    }
+  }, undefined, (error) => {
+    console.error("Traffic Dacia Logan GLB load failed:", error);
+    // Never show the low-detail placeholder fleet when the real model is unavailable.
+    for (const car of traffic) car.visible = false;
+  });
+
 
   // First open-world district: a compact Algerian coastal town with connected streets.
   const freeWorld = new THREE.Group();
