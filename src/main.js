@@ -117,11 +117,18 @@ try {
         float sunHorizontalAlignment = ray.x * sin(sunAzimuth) - ray.z * cos(sunAzimuth);
         float warmBand = horizon * exp(-pow(1.0 - sunHorizontalAlignment, 2.0) * 8.0);
         vec3 horizonWarm = vec3(1.0, 0.43, 0.20) * warmBand * (0.18 + 0.72 * (1.0 - smoothstep(-0.12, 0.22, sunElevation)));
-        vec3 colour = blueSky * transmittance + vec3(0.42,0.58,0.78) * horizon * 0.34;
-        colour += warmSun * sunGlow * (0.25 + 0.75 * horizon);
+        vec3 colour = blueSky * transmittance + vec3(0.36,0.52,0.72) * horizon * 0.22;
+        colour += warmSun * sunGlow * (0.22 + 0.72 * horizon);
         colour += horizonWarm;
-        colour += vec3(1.0,0.72,0.43) * sunGlow * 1.6;
-        colour = pow(max(colour, vec3(0.0)), vec3(0.92));
+        colour += vec3(1.0,0.72,0.43) * sunGlow * 1.25;
+        // Soft high-altitude cloud streaks: low-cost directional procedural layer.
+        float cloudWaveA = sin(ray.x * 17.0 + ray.z * 8.0 + sin(ray.z * 4.0) * 1.4);
+        float cloudWaveB = sin(ray.x * 31.0 - ray.z * 13.0 + ray.y * 5.0);
+        float cloudField = cloudWaveA * 0.58 + cloudWaveB * 0.22 + sin(ray.z * 23.0 + ray.x * 9.0) * 0.20;
+        float cloudHorizon = exp(-abs(ray.y - 0.16) * 4.0);
+        float cloudCoverage = smoothstep(0.46, 0.88, cloudField) * cloudHorizon * 0.24;
+        colour = mix(colour, vec3(0.82,0.86,0.90), cloudCoverage);
+        colour = pow(max(colour, vec3(0.0)), vec3(0.96));
         gl_FragColor = vec4(colour, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1367,7 +1374,8 @@ try {
         if (child !== replacement.userData.interiorGroup) player.add(child);
       }
     }
-    player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
+    // Keep the procedural wheel assemblies active for steering and rotation.
+    player.userData.wheels = replacement.userData.wheels || [];
     player.userData.indicatorLights = replacement.userData.indicatorLights;
     // Preserve rear lamp material references when the procedural shell is replaced by the Logan GLB.
     player.userData.brakeLightMaterials = replacement.userData.brakeLightMaterials || [];
