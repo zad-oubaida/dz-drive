@@ -536,9 +536,9 @@ try {
       const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.2,0.11),side<0?reflectorWhite:reflectorRed);
       reflector.position.set(side<0?0.075:-0.075,0.68,0);
       post.add(reflector);
-      post.position.set(roadCenterX(z) + side * 9.1, 0, z);
+      post.position.set(roadCenterX(z) + side * 13.85, 0, z);
       post.rotation.y = roadYaw(z);
-      post.userData.roadOffset = side * 9.1;
+      post.userData.roadOffset = side * 13.85;
       scene.add(post);
       roadside.push(post);
     }
