@@ -1,4 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
@@ -12,8 +13,9 @@ const pauseButton = document.querySelector("#pause");
 const cameraButton = document.querySelector("#camera-toggle");
 const weatherButton = document.querySelector("#weather-toggle");
 const hornButton = document.querySelector("#horn");
-const mapCanvas = document.querySelector("#route-map");
-const mapCtx = mapCanvas?.getContext("2d");
+const routeMapElement = document.querySelector("#route-map");
+let routeMap = null;
+let routePlayerMarker = null;
 
 try {
   const scene = new THREE.Scene();
@@ -155,16 +157,8 @@ try {
   }
 
 
+  // Keep lane separators subtle and sparse to preserve forward visibility.
   const laneMarks = [];
-  for (let z = 55; z > -430; z -= 14) {
-    for (const x of [-2.8, 2.8]) {
-      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 6.5), lanePaint);
-      mark.position.set(x, 0.02, z);
-      mark.userData.roadOffset = x;
-      scene.add(mark);
-      laneMarks.push(mark);
-    }
-  }
 
   const roadside = [];
   const railSegments = [];
@@ -246,6 +240,29 @@ try {
   addRoadSign(-12.4, -62, "الجزائر", "ALGER", -1);
   addRoadSign(12.4, -180, "وهران", "ORAN", 1);
   addRoadSign(-12.4, -310, "الطريق السيار", "AUTOROUTE", -1);
+  addRoadSign(12.4, -245, "محطة وقود", "STATION-SERVICE", 1);
+  // Simple roadside fuel-service forecourt and canopy; visible landmark, not a branded real station.
+  const fuelStation = new THREE.Group();
+  const stationBase = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.22, 7.2), material(0x777b76, 0.9));
+  stationBase.position.y = 0.08; fuelStation.add(stationBase);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 4.4), material(0xe6e0cf, 0.65));
+  canopy.position.set(0, 3.35, 0); canopy.castShadow = true; fuelStation.add(canopy);
+  const canopyStripe = new THREE.Mesh(new THREE.BoxGeometry(7.25, 0.22, 0.18), material(0x14744d, 0.55));
+  canopyStripe.position.set(0, 3.12, 2.12); fuelStation.add(canopyStripe);
+  for (const sx of [-2.1, 2.1]) for (const sz of [-1.05, 1.05]) {
+    const column = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.0, 0.22), material(0xd8d5c9));
+    column.position.set(sx, 1.65, sz); fuelStation.add(column);
+  }
+  for (const px of [-1.7, 0, 1.7]) {
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.35, 0.5), material(0xf0eee6));
+    pump.position.set(px, 0.86, 0.15); fuelStation.add(pump);
+    const pumpFace = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.035), material(0x173f35));
+    pumpFace.position.set(px, 1.12, 0.41); fuelStation.add(pumpFace);
+  }
+  fuelStation.position.set(roadCenterX(-245) + 17, 0, -245);
+  fuelStation.userData.roadOffset = 17;
+  fuelStation.rotation.y = roadYaw(-245);
+  scene.add(fuelStation); scenery.push(fuelStation);
 
   function addRoadsideBuilding(side, z, variant = 0) {
     const building = new THREE.Group();
@@ -547,6 +564,7 @@ try {
   let previewCar = makeCar(vehicleColors[0], false, 0);
   previewCar.position.set(0,0,0);
   previewCar.rotation.y = -0.62;
+  previewCar.visible = false;
   scene.add(previewCar);
   const garageElement = document.querySelector("#garage");
   const garageName = document.querySelector("#garage-car-name");
@@ -558,6 +576,7 @@ try {
     previewCar = makeCar(vehicleColors[selectedModelIndex], false, selectedModelIndex);
     previewCar.position.set(0,0,0);
     previewCar.rotation.y = -0.62;
+    previewCar.visible = true;
     scene.add(previewCar);
     garageName.textContent = vehicleNames[selectedModelIndex];
     garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
@@ -939,6 +958,31 @@ try {
   const playerSpeedSafe = (kmh) => kmh / 3.6 / 0.37;
 
   const clock = new THREE.Clock();
+  // Real street basemap around Mohammadia / El Harrach, Algiers.
+  // The highlighted route is a game route overlay, not a claim of turn-by-turn GPS accuracy.
+  if (routeMapElement) {
+    routeMap = L.map(routeMapElement, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, dragging: true })
+      .setView([36.7558, 3.1452], 14);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(routeMap);
+    const gameRoute = [
+      [36.7517,3.1120],[36.7531,3.1200],[36.7564,3.1275],[36.7590,3.1340],
+      [36.7581,3.1400],[36.7552,3.1455],[36.7535,3.1520],[36.7550,3.1590],
+      [36.7580,3.1660],[36.7610,3.1730]
+    ];
+    L.polyline(gameRoute, { color: "#e0b95f", weight: 6, opacity: 0.92, lineCap: "round", lineJoin: "round" }).addTo(routeMap);
+    L.circleMarker(gameRoute[0], { radius: 5, color: "#fff", weight: 2, fillColor: "#16845a", fillOpacity: 1 })
+      .bindTooltip("بداية المسار").addTo(routeMap);
+    L.circleMarker(gameRoute[gameRoute.length - 1], { radius: 5, color: "#fff", weight: 2, fillColor: "#b34c35", fillOpacity: 1 })
+      .bindTooltip("نهاية المسار").addTo(routeMap);
+    L.marker([36.7546,3.1512], { title: "محطة خدمات — نقطة تجريبية" })
+      .bindPopup("نقطة خدمات تجريبية داخل مسار اللعبة").addTo(routeMap);
+    routePlayerMarker = L.circleMarker(gameRoute[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#176ee8", fillOpacity: 1 }).addTo(routeMap);
+    setTimeout(() => routeMap?.invalidateSize(), 250);
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.04);
@@ -991,6 +1035,13 @@ try {
       player.rotation.y = roadYaw(player.position.z);
       player.rotation.z = THREE.MathUtils.damp(player.rotation.z, -steering * 0.1, 7, dt);
     }
+    // Spring-damper response when a wheel crosses a pothole.
+    player.userData.suspensionOffset = player.userData.suspensionOffset || 0;
+    player.userData.suspensionVelocity = player.userData.suspensionVelocity || 0;
+    player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 34 - player.userData.suspensionVelocity * 8.5) * dt;
+    player.userData.suspensionOffset += player.userData.suspensionVelocity * dt;
+    player.position.y = player.userData.suspensionOffset;
+    player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
     for (const wheel of player.userData.wheels) {
       wheel.mesh.rotation.x -= playerSpeedSafe(speed) * dt;
       wheel.mesh.rotation.y = wheel.front ? -steering * 0.24 : 0;
@@ -1009,6 +1060,16 @@ try {
       if (pit.position.z > 32) pit.position.z -= 490;
       pit.position.x = roadCenterX(pit.position.z) + pit.userData.roadOffset;
       pit.rotation.y = roadYaw(pit.position.z);
+      pit.userData.hitCooldown = Math.max(0, (pit.userData.hitCooldown || 0) - dt);
+      const longitudinalHit = Math.abs(pit.position.z - player.position.z) < 1.65;
+      const lateralHit = Math.abs(pit.position.x - player.position.x) < 1.05;
+      if (longitudinalHit && lateralHit && pit.userData.hitCooldown <= 0) {
+        pit.userData.hitCooldown = 1.1;
+        player.userData.suspensionVelocity = (player.userData.suspensionVelocity || 0) + 2.6;
+        player.userData.potholeShake = 0.22;
+        speed = Math.max(0, speed - 5.5);
+        lateralVelocity += (Math.random() - 0.5) * 1.3;
+      }
     }
     for (const edge of roadEdges) {
       edge.position.z += playerSpeed * dt;
@@ -1125,26 +1186,15 @@ try {
       camera.position.z = 12;
       camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
     }
-    if (mapCtx && mapCanvas) {
-      const w = mapCanvas.width, h = mapCanvas.height;
-      mapCtx.clearRect(0, 0, w, h);
-      mapCtx.fillStyle = "rgba(5,17,16,.88)";
-      mapCtx.fillRect(0, 0, w, h);
-      mapCtx.strokeStyle = "rgba(224,207,159,.18)";
-      mapCtx.lineWidth = 1;
-      for (let g = 18; g < w; g += 28) { mapCtx.beginPath(); mapCtx.moveTo(g, 0); mapCtx.lineTo(g, h); mapCtx.stroke(); mapCtx.beginPath(); mapCtx.moveTo(0, g); mapCtx.lineTo(w, g); mapCtx.stroke(); }
-      mapCtx.beginPath();
-      for (let z = 55; z >= -430; z -= 4) {
-        const x = w / 2 + roadCenterX(z) * 2.05;
-        const y = 10 + (55 - z) / 485 * (h - 20);
-        if (z === 55) mapCtx.moveTo(x, y); else mapCtx.lineTo(x, y);
-      }
-      mapCtx.strokeStyle = "#d9c28a"; mapCtx.lineWidth = 8; mapCtx.lineCap = "round"; mapCtx.stroke();
-      mapCtx.strokeStyle = "#203b34"; mapCtx.lineWidth = 3; mapCtx.stroke();
-      const px = w / 2 + roadCenterX(player.position.z) * 2.05 + player.userData.laneOffset * 2.05;
-      const py = 10 + (55 - player.position.z) / 485 * (h - 20);
-      mapCtx.fillStyle = "#ffffff"; mapCtx.beginPath(); mapCtx.arc(px, py, 5, 0, Math.PI * 2); mapCtx.fill();
-      mapCtx.strokeStyle = "#e2bd69"; mapCtx.lineWidth = 2; mapCtx.stroke();
+    if (routePlayerMarker && routeMap) {
+      const routeProgress = THREE.MathUtils.clamp(distanceKm / 8, 0, 1);
+      const routePoints = [
+        [36.7517,3.1120],[36.7531,3.1200],[36.7564,3.1275],[36.7590,3.1340],
+        [36.7581,3.1400],[36.7552,3.1455],[36.7535,3.1520],[36.7550,3.1590],
+        [36.7580,3.1660],[36.7610,3.1730]
+      ];
+      const routeIndex = Math.min(routePoints.length - 1, Math.floor(routeProgress * (routePoints.length - 1)));
+      routePlayerMarker.setLatLng(routePoints[routeIndex]);
     }
     renderer.render(scene, camera);
   }
