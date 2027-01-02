@@ -588,9 +588,14 @@ try {
     scene.add(building);
     scenery.push(building);
   }
-  for (let i = 0, z = 24; z > -410; z -= 58, i++) {
+  // Extended roadside neighbourhoods follow the curved highway through the full streamed route.
+  // Alternating setbacks leave clear sightlines and avoid a repetitive wall of buildings.
+  for (let i = 0, z = 24; z > -1740; z -= 42, i++) {
     addRoadsideBuilding(-1, z, i);
-    addRoadsideBuilding(1, z - 24, i + 1);
+    if (i % 3 !== 1) addRoadsideBuilding(1, z - 18, i + 1);
+    if (i % 4 === 0) {
+      addRoadsideBuilding(i % 2 ? 1 : -1, z - 21, i + 3);
+    }
   }
 
   // GPU-instanced procedural city blocks: 180 buildings in five draw calls.
@@ -1811,15 +1816,22 @@ try {
     } else {
       // Highway vehicle dynamics: steering builds lateral velocity instead of teleporting the car sideways.
       const speedMps = speed / 3.6;
-      const steeringAngle = steering * THREE.MathUtils.clamp(0.42 - speedMps * 0.0015, 0.25, 0.42);
-      player.userData.steeringAngle = THREE.MathUtils.damp(player.userData.steeringAngle || 0, steeringAngle, 8.5, dt);
-      const grip = braking ? 3.1 : 6.8;
-      const lateralAcceleration = player.userData.steeringAngle * speedMps * speedMps / 2.75;
+      // Speed-sensitive steering: reduce front-wheel angle as speed rises, then
+      // limit lateral acceleration to a plausible tyre-grip envelope.
+      const steeringLimit = THREE.MathUtils.clamp(0.42 - speedMps * 0.008, 0.10, 0.42);
+      const steeringAngle = steering * steeringLimit;
+      player.userData.steeringAngle = THREE.MathUtils.damp(
+        player.userData.steeringAngle || 0, steeringAngle, 6.2, dt
+      );
+      const grip = braking ? 4.2 : 7.4;
+      const rawLateralAcceleration =
+        speedMps * speedMps * Math.tan(player.userData.steeringAngle) / 2.75;
+      const lateralAcceleration = THREE.MathUtils.clamp(rawLateralAcceleration, -7.2, 7.2);
       lateralVelocity += lateralAcceleration * dt;
       lateralVelocity *= Math.exp(-grip * dt);
-      if (Math.abs(steering) < 0.01 && Math.abs(lateralVelocity) < 0.035) lateralVelocity = 0;
+      if (Math.abs(steering) < 0.01 && Math.abs(lateralVelocity) < 0.025) lateralVelocity = 0;
       player.userData.laneOffset = THREE.MathUtils.clamp(
-        player.userData.laneOffset + lateralVelocity * dt, -7.1, 7.1
+        player.userData.laneOffset + lateralVelocity * dt, -6.2, 6.2
       );
       // Move the actual player car down the fixed road; roadside buildings remain world-static.
       player.position.z -= speedMps * dt;
