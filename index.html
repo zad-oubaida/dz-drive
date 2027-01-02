@@ -10,12 +10,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js">
-<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Russo+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#07060f;--glass:#120f24d9;--green:#00ff85;--red:#ff1f4b;--yellow:#ffd400;--cyan:#19e6ff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%;overflow:hidden;background:var(--ink);color:#fff;font-family:Lalezar,system-ui,sans-serif}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:#fff;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
 #game{position:fixed;inset:0;user-select:none;touch-action:none}
 canvas{display:block}
 #game>canvas,body>canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
@@ -156,6 +156,78 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 .nitro-btn{width:68px;height:68px;bottom:140px;font-size:16px}.pedal-controls{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Refined motorsport interface — restrained, functional, adult visual language */
+:root{
+  --ink:#080b0e;--glass:rgba(10,15,19,.88);
+  --green:#91b7a2;--red:#c96b70;--yellow:#c5a66a;--cyan:#91aeb9;
+}
+html,body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:#080b0e}
+button{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:600;letter-spacing:.01em}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.brand{background:rgba(8,13,16,.88);color:#e8ecee;padding:7px 13px;border:1px solid rgba(197,166,106,.62);border-radius:3px;transform:none;box-shadow:0 5px 22px #0008}
+.brand strong{font:700 19px Rajdhani,sans-serif;letter-spacing:.12em;color:#e8ecee}
+.brand small{font:600 8px Rajdhani,sans-serif;letter-spacing:.2em;color:#9eabb0}
+.brand .flag{font-size:15px;filter:saturate(.65)}
+.stat-box{background:rgba(8,13,16,.84);border:1px solid #ffffff18;border-bottom:2px solid #91aeb9;border-radius:2px;transform:none;padding:5px 12px}
+.stat-box strong{font:700 23px Rajdhani,sans-serif;color:#edf1f2}
+.stat-box span{font:600 10px "IBM Plex Sans Arabic",sans-serif;color:#9eb5be}
+.speedometer{background:radial-gradient(circle,var(--ink) 59%,transparent 60%),conic-gradient(from 225deg,#91b7a2,#c5a66a 140deg,#c96b70 270deg,#ffffff12 0);box-shadow:0 0 18px #0009}
+.speedometer-needle{background:linear-gradient(var(--red),#c96b7022);filter:none}
+.speed-value{font:700 27px Rajdhani,sans-serif;text-shadow:none}
+.speed-unit{color:#a9c1c9}.speed-max{color:#c96b70}
+.garage-open{background:rgba(9,15,19,.9);color:#e8ecee;border:1px solid rgba(197,166,106,.72);border-inline-start:3px solid var(--yellow);border-radius:2px;clip-path:none;padding:9px 16px;font-size:14px;box-shadow:0 5px 20px #0008}
+.garage-open:hover{background:#182329;border-color:#d2b77f}
+.boost-panel{background:rgba(7,12,16,.88);border:1px solid #ffffff20;border-radius:3px;padding:9px;gap:5px;backdrop-filter:blur(8px)}
+.boost-panel>span{font-size:12px;color:#b9c4c8;text-align:right}
+.boost-track{height:5px;border-radius:1px;background:#263037}
+#boost-fill{background:linear-gradient(90deg,#688d7a,#c5a66a)}
+#boost-value{font:700 15px Rajdhani,sans-serif;color:#c5a66a}
+.boost-panel button{min-height:31px;padding:5px 9px;background:#172127;border:1px solid #ffffff18;border-inline-start:2px solid #718892;border-radius:2px;font-size:12px;color:#dce3e5;text-align:right}
+.boost-panel button:hover{background:#26363e;color:#fff;border-color:#91aeb9}
+#horn{background:#222b30;color:#e5d3a8;border:1px solid #a88f5e;border-radius:2px;font-size:13px}
+.touch-controls{inset-inline:18px}
+.steering-controls{width:148px;height:88px;border-radius:3px;gap:5px;filter:none}
+.steering-controls .control-btn{flex:1;font:600 27px Rajdhani,sans-serif;border:1px solid #65737a!important;border-radius:3px!important;background:linear-gradient(180deg,#263238,#11191e);color:#d8e0e2;box-shadow:inset 0 1px #ffffff18,0 4px 10px #0008}
+.steering-controls .control-btn:first-child,.steering-controls .control-btn:last-child{border-inline:1px solid #65737a}
+.steering-controls .control-btn:active,.steering-controls .control-btn.down{background:#3a4a50;color:#fff;box-shadow:inset 0 2px 6px #0008}
+.steering-controls:has([data-key=arrowleft].down){rotate:0deg}
+.steering-controls:has([data-key=arrowright].down){rotate:0deg}
+.pedal-controls{gap:9px;perspective:none}
+.brake-btn,.accelerate-btn{transform:none;align-items:center;padding:0 5px;border:1px solid #89949a;border-radius:3px;background:linear-gradient(180deg,#303b40,#131b20);color:#e3e8e9;text-shadow:none;font-size:13px;box-shadow:inset 0 1px #ffffff20,0 5px 12px #0009}
+.brake-btn{width:74px;height:94px;border-bottom:3px solid #a95d62}
+.accelerate-btn{width:66px;height:132px;border-bottom:3px solid #789d88}
+.brake-btn.down,.accelerate-btn.down{transform:translateY(3px);filter:brightness(1.25);box-shadow:inset 0 3px 9px #0009}
+.nitro-btn{right:0;bottom:150px;width:58px;height:58px;border:1px solid #c5a66a;border-radius:3px;background:linear-gradient(180deg,#3a3021,#171510);color:#e7d4a8;font:700 12px Rajdhani,sans-serif;box-shadow:0 4px 12px #0009}
+.nitro-btn::before{content:"N₂O";display:block;font:700 17px Rajdhani,sans-serif;color:#e7d4a8}
+.nitro-btn.down{transform:translateY(3px);box-shadow:inset 0 3px 8px #0009}
+#game::after{box-shadow:inset 0 0 90px 18px #c5a66a55}
+.bottom-bar{background:rgba(7,12,16,.9);border-top:1px solid #ffffff20}
+#status{color:#a9c4b2;font-size:12px}
+#reset{background:#252d32;color:#e2e7e8;border:1px solid #8b6669;border-radius:2px;padding:5px 14px;font-size:12px}
+#reset:hover{background:#3a292c}
+.garage-header h1{font-weight:600;color:#d0b783;text-shadow:none}
+.garage-header p{font-size:13px}
+.garage-kicker,.garage-stage-copy>span{color:#9bb3bb}
+#garage-close,#garage-prev,#garage-next{width:44px;height:44px;border-radius:3px;background:#111a1f;border:1px solid #879ba2;color:#e1e7e9;font:600 24px Rajdhani,sans-serif}
+#garage-close:hover,#garage-prev:hover,#garage-next:hover{transform:translateY(-2px);background:#26343a}
+.garage-info-card{border-radius:3px;border-color:#71858b;background:linear-gradient(150deg,rgba(19,29,34,.96),rgba(7,13,17,.97));box-shadow:0 12px 32px #0008}
+.garage-info-card:before{display:none}
+.garage-info-card h2{font:700 22px Rajdhani,sans-serif;text-shadow:none}
+.garage-info-grid>div{border-radius:2px}
+#garage-car-name{font:700 clamp(28px,6vw,52px) Rajdhani,sans-serif;text-shadow:none}
+.garage-footer{border-color:#ffffff24}
+#garage-start{background:#b69a64;color:#101416;border:1px solid #d7c08e;border-radius:2px;clip-path:none;box-shadow:none;font-size:15px;font-weight:700}
+#garage-start:hover{background:#d0b783;transform:translateY(-1px)}
+@media(max-width:700px){
+ .steering-controls{width:116px;height:72px}
+ .brake-btn{width:60px;height:78px}.accelerate-btn{width:54px;height:108px}
+ .nitro-btn{width:52px;height:52px;bottom:126px}
+ .boost-panel{border-radius:2px}
+ .garage-open{top:200px}
+}
+@media(prefers-reduced-motion:reduce){.garage-info-card:before{animation:none}}
+
 </style>
 </head>
 <body>
@@ -166,7 +238,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
   </div>
   <div class="speedometer" role="img" aria-label="عداد سرعة السيارة"><div class="speedometer-face"><div class="speedometer-ticks"></div><div class="speedometer-needle" id="speed-needle"></div><div class="speedometer-hub"></div><strong class="speed-value" id="speed">0</strong><span class="speed-unit">KM/H</span><small class="speed-max">220</small></div></div>
   <div class="hint">الأسهم أو WASD للقيادة · Shift أو زر نيترو للتسارع الفائق</div>
-  <button id="garage-open" class="garage-open" type="button">🚘 معرض السيارات</button>
+  <button id="garage-open" class="garage-open" type="button">معرض السيارات</button>
   <section id="garage" class="garage" hidden aria-label="معرض السيارات">
     <div class="garage-panel">
       <header class="garage-header"><div><span class="garage-kicker">DZ DRIVE / SHOWROOM</span><h1>اختر سيارتك</h1><p>صالة العرض الحالية — ستُضاف سيارات أخرى بعد تجهيز نماذجها ثلاثية الأبعاد</p></div><button id="garage-close" type="button" aria-label="إغلاق المعرض">✕</button></header>
