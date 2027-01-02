@@ -706,8 +706,11 @@ try {
     const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(profile.cabinW*0.82,profile.cabinH*0.68),windshieldMat);
     rearGlass.position.set(0,profile.cabinY,-0.12-profile.cabinL/2-0.018);
     rearGlass.rotation.y=Math.PI;rearGlass.rotation.x=0.12;car.add(rearGlass);
-    const upperDashboardTrim = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.82,0.12,0.32),material(0x171d1f,0.7));
-    upperDashboardTrim.position.set(0,1.12,0.52);car.add(upperDashboardTrim);
+    const interiorGroup = new THREE.Group();
+    interiorGroup.name = "Dacia Logan visible cabin interior";
+    car.add(interiorGroup);
+    const upperDashboardTrim = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.82,0.12,0.32),material(0x30383a,0.7));
+    upperDashboardTrim.position.set(0,1.12,0.52);interiorGroup.add(upperDashboardTrim);
 
     // Side window strips and mirrors make each silhouette read more clearly.
     for (const side of [-1, 1]) {
@@ -832,9 +835,9 @@ try {
     const seatMat = new THREE.MeshStandardMaterial({color:0x30383a,roughness:0.94});
     const dashboard = new THREE.Mesh(new THREE.BoxGeometry(profile.cabinW*0.94,0.24,0.48),cabinDark);
     dashboard.position.set(0,1.02,profile.cabinL*0.34);
-    car.add(dashboard);
+    interiorGroup.add(dashboard);
     const console = new THREE.Mesh(new THREE.BoxGeometry(0.32,0.36,0.58),cabinDark);
-    console.position.set(0,0.91,-0.02);car.add(console);
+    console.position.set(0,0.91,-0.02);interiorGroup.add(console);
     const wheelGroup = new THREE.Group();
     const steeringRing = new THREE.Mesh(new THREE.TorusGeometry(0.23,0.035,8,24),new THREE.MeshStandardMaterial({color:0x202729,metalness:0.25,roughness:0.55}));
     steeringRing.position.set(-0.38,1.18,0.58);
@@ -842,14 +845,14 @@ try {
     wheelGroup.add(steeringRing);
     const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.08,12),material(0x687174,0.42));
     steeringHub.rotation.x=Math.PI/2;steeringHub.position.set(-0.38,1.18,0.58);wheelGroup.add(steeringHub);
-    car.add(wheelGroup);
+    interiorGroup.add(wheelGroup);
     for(const seatX of [-0.43,0.43]){
       const seatBase=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.18,0.52),seatMat);
-      seatBase.position.set(seatX,0.94,-0.42);car.add(seatBase);
+      seatBase.position.set(seatX,0.94,-0.42);interiorGroup.add(seatBase);
       const seatBack=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.68,0.18),seatMat);
-      seatBack.position.set(seatX,1.28,-0.65);seatBack.rotation.x=-0.08;car.add(seatBack);
+      seatBack.position.set(seatX,1.28,-0.65);seatBack.rotation.x=-0.08;interiorGroup.add(seatBack);
       const headrest=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.2,0.16),seatMat);
-      headrest.position.set(seatX,1.7,-0.68);car.add(headrest);
+      headrest.position.set(seatX,1.7,-0.68);interiorGroup.add(headrest);
     }
     const clusterCanvas=document.createElement("canvas");
     clusterCanvas.width=256;clusterCanvas.height=96;
@@ -861,7 +864,7 @@ try {
     clusterCtx.fillStyle="#e8f5ed";clusterCtx.font="bold 18px Arial";clusterCtx.fillText("km/h",35,85);clusterCtx.fillText("RPM",174,85);
     const clusterTexture=new THREE.CanvasTexture(clusterCanvas);
     const cluster=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.27),new THREE.MeshBasicMaterial({map:clusterTexture}));
-    cluster.position.set(-0.38,1.17,0.78);car.add(cluster);
+    cluster.position.set(-0.38,1.17,0.78);interiorGroup.add(cluster);
 
     // Fine exterior details: wipers, antenna, fuel door, exhaust, brake calipers,
     // tyre tread, side repeaters, rear reflectors and window demister lines.
@@ -908,6 +911,7 @@ try {
       car.add(rearIndicator);indicatorLights.push(rearIndicator);
     }
     car.userData.indicatorLights=indicatorLights;
+    car.userData.interiorGroup = interiorGroup;
     car.userData.signalDirection=0;
     car.userData.signalUntil=0;
     return car;
@@ -1045,6 +1049,7 @@ try {
         if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 0) return;
         previewImportedModel = new THREE.Group();
         previewImportedModel.add(prepareLoganModel(gltf.scene));
+        if (previewCar.userData.interiorGroup) previewImportedModel.add(previewCar.userData.interiorGroup);
         previewImportedModel.rotation.y = -0.62;
         previewImportedModel.position.set(0,0,0);
         previewCar.visible = false;
@@ -1112,6 +1117,7 @@ try {
       for (const child of replacementParts) player.add(child);
     } else {
       for (const lamp of replacement.userData.indicatorLights || []) player.add(lamp);
+      if (replacement.userData.interiorGroup) player.add(replacement.userData.interiorGroup);
     }
     player.userData.wheels = useImportedLogan ? [] : replacement.userData.wheels;
     player.userData.indicatorLights = replacement.userData.indicatorLights;
@@ -1159,7 +1165,7 @@ try {
         // Keep only the dedicated indicator meshes so the turn signals still work.
         const signalMeshes = new Set(player.userData.indicatorLights || []);
         for (const child of replacementParts) {
-          if (child.parent === player && !signalMeshes.has(child)) {
+          if (child.parent === player && !signalMeshes.has(child) && child !== replacement.userData.interiorGroup) {
             child.visible = false;
           }
         }
