@@ -466,23 +466,63 @@ try {
   }
 
 
-  // Keep lane separators subtle and sparse to preserve forward visibility.
+  // Highway markings: crisp edge lines plus two broken separators for three lanes.
   const laneMarks = [];
+  const laneDashMat = new THREE.MeshStandardMaterial({color:0xf2eedf,roughness:0.78,emissive:0x24221a,emissiveIntensity:0.08});
+  for (let z = 78; z > -1800; z -= 10) {
+    for (const offset of [-17/6, 17/6]) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.025,4.6),laneDashMat);
+      dash.position.set(roadCenterX(z)+offset,0.025,z-2.3);
+      dash.rotation.y=roadYaw(z);
+      dash.userData.roadOffset=offset;
+      dash.userData.roadZ=z-2.3;
+      scene.add(dash);
+      laneMarks.push(dash);
+    }
+  }
 
   const roadside = [];
   const railSegments = [];
   const roadEdges = [];
+  const sidewalks = [];
+  const curbs = [];
+  const sidewalkMat = new THREE.MeshStandardMaterial({color:0xaaa99f,roughness:0.96});
+  const curbMat = new THREE.MeshStandardMaterial({color:0xd2cfc3,roughness:0.88});
+  const jointMat = new THREE.MeshStandardMaterial({color:0x777870,roughness:1});
   for (let z = 78; z > -1800; z -= 8) {
     for (const side of [-1, 1]) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 8.2), lanePaint);
-      edge.position.set(roadCenterX(z) + side * 8.35, 0.03, z - 4);
-      edge.userData.roadOffset = side * 8.35;
-      scene.add(edge);
-      roadEdges.push(edge);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 8.2), material(0x9a9c96, 0.55));
-      rail.position.set(roadCenterX(z) + side * 9.1, 0.52, z - 4);
+      // Continuous white road-edge marking follows the highway curvature.
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.035,8.2),lanePaint);
+      edge.position.set(roadCenterX(z)+side*8.32,0.028,z-4);
+      edge.rotation.y=roadYaw(z);
+      edge.userData.roadOffset=side*8.32;
+      edge.userData.roadZ=z-4;
+      scene.add(edge);roadEdges.push(edge);
+
+      // Raised curb and modular concrete pedestrian sidewalk outside the shoulder.
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,8.0),curbMat);
+      curb.position.set(roadCenterX(z)+side*9.78,0.11,z-4);
+      curb.rotation.y=roadYaw(z);
+      curb.userData.roadOffset=side*9.78;curb.userData.roadZ=z-4;
+      scene.add(curb);curbs.push(curb);
+      const walk = new THREE.Mesh(new THREE.BoxGeometry(2.65,0.16,8.0),sidewalkMat);
+      walk.position.set(roadCenterX(z)+side*11.22,0.035,z-4);
+      walk.rotation.y=roadYaw(z);
+      walk.userData.roadOffset=side*11.22;walk.userData.roadZ=z-4;
+      walk.receiveShadow=true;scene.add(walk);sidewalks.push(walk);
+      // Short transverse joints make the sidewalk read as individual paving slabs.
+      const joint = new THREE.Mesh(new THREE.BoxGeometry(2.58,0.012,0.045),jointMat);
+      joint.position.set(roadCenterX(z)+side*11.22,0.12,z-0.12);
+      joint.rotation.y=roadYaw(z);
+      joint.userData.roadOffset=side*11.22;joint.userData.roadZ=z-0.12;
+      scene.add(joint);sidewalks.push(joint);
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.42,8.2),material(0x9a9c96,0.55));
+      rail.position.set(roadCenterX(z)+side*13.1,0.52,z-4);
+      rail.rotation.y=roadYaw(z);
+      rail.userData.roadOffset=side*13.1;rail.userData.roadZ=z-4;
       scene.add(rail);
-      railSegments.push({ mesh: rail, side, z: z - 4 });
+      railSegments.push({mesh:rail,side,z:z-4});
     }
   }
   // Curved-shoulder delineator posts with reflective faces for readable road edges.
@@ -1703,6 +1743,8 @@ try {
     ground.visible = !enabled;
     laneMarks.forEach(o=>o.visible=!enabled);
     roadEdges.forEach(o=>o.visible=!enabled);
+    sidewalks.forEach(o=>o.visible=!enabled);
+    curbs.forEach(o=>o.visible=!enabled);
     roadside.forEach(o=>o.visible=!enabled);
     railSegments.forEach(o=>o.mesh.visible=!enabled);
     scenery.forEach(o=>o.visible=!enabled);
@@ -2219,7 +2261,17 @@ try {
     // stay at their world coordinates while the player advances along the road.
     // Only visibility/LOD changes with distance; never scroll the road underneath the car.
     for (const mark of laneMarks) {
-      mark.visible = Math.abs(mark.position.z - player.position.z) <= STREAM_NEAR;
+      mark.visible = Math.abs(mark.userData.roadZ - player.position.z) <= STREAM_NEAR;
+    }
+    // Keep curved-road markings, sidewalks and raised curbs aligned to the local road tangent.
+    for (const item of [...roadEdges,...sidewalks,...curbs]) {
+      item.position.x = roadCenterX(item.userData.roadZ) + item.userData.roadOffset;
+      item.rotation.y = roadYaw(item.userData.roadZ);
+      item.visible = Math.abs(item.userData.roadZ-player.position.z) <= STREAM_FAR;
+    }
+    for (const mark of laneMarks) {
+      mark.position.x = roadCenterX(mark.userData.roadZ) + mark.userData.roadOffset;
+      mark.rotation.y = roadYaw(mark.userData.roadZ);
     }
     for (const pit of potholes) {
       pit.visible = Math.abs(pit.position.z - player.position.z) <= STREAM_NEAR;
