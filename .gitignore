@@ -1,5 +1,47 @@
+# المكتبات
 node_modules/
+
+# ملفات البناء
 dist/
-.DS_Store
+build/
+out/
+.vite/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+
+# الأسرار (لا ترفعها أبداً)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# السجلات والملفات المؤقتة
 *.log
-.vscode/
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+coverage/
+
+# النظام
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# المحررات
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ملفات مضغوطة
+*.zip
+*.rar
+*.7z
+
+# منصات النشر
+.vercel/
+.netlify
