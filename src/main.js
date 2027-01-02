@@ -1497,6 +1497,8 @@ try {
       player.userData.laneOffset = THREE.MathUtils.clamp(
         player.userData.laneOffset + lateralVelocity * dt, -7.1, 7.1
       );
+      // Move the actual player car down the fixed road; roadside buildings remain world-static.
+      player.position.z -= speedMps * dt;
       player.position.x = roadCenterX(player.position.z) + player.userData.laneOffset;
       const roadHeading = roadYaw(player.position.z);
       const slipAngle = Math.atan2(lateralVelocity, Math.max(3, speedMps));
@@ -1572,11 +1574,8 @@ try {
       rail.mesh.rotation.y = roadYaw(rail.z);
       rail.mesh.visible = Math.abs(rail.z - player.position.z) <= STREAM_FAR;
     }
+    // Buildings, palms and signs are fixed in world space; only LOD changes with distance.
     for (const item of scenery) {
-      item.position.z += playerSpeed * dt;
-      if (item.position.z > 42) item.position.z -= 490;
-      item.position.x = roadCenterX(item.position.z) + item.userData.roadOffset;
-      item.rotation.y = roadYaw(item.position.z);
       applyDistanceLod(item, Math.abs(item.position.z - player.position.z), STREAM_FAR, STREAM_NEAR);
     }
 
@@ -1598,12 +1597,12 @@ try {
       applyDistanceLod(car, Math.abs(car.position.z - player.position.z), TRAFFIC_FAR, STREAM_NEAR);
       if (Math.abs(car.userData.laneOffset - targetOffset) < 0.12) car.userData.lane = car.userData.targetLane;
 
-      const relativeSpeed = playerSpeed - car.userData.speed;
-      car.position.z += relativeSpeed * dt;
-      if (car.position.z > 28) {
+      // Traffic vehicles move in world space independently of the player.
+      car.position.z -= (car.userData.speed / 3.6) * dt;
+      if (car.position.z > player.position.z + 34) {
         const farthest = Math.min(...traffic.map((item) => item.position.z));
         const lane = Math.floor(Math.random() * lanes.length);
-        const spawnZ = farthest - 48 - Math.random() * 25;
+        const spawnZ = player.position.z - 95 - Math.random() * 45;
         car.userData.laneOffset = lanes[lane];
         car.position.set(roadCenterX(spawnZ) + lanes[lane], 0, spawnZ);
         car.userData.lane = lane;
@@ -1651,7 +1650,7 @@ try {
     }
 
     speedLabel.textContent = Math.round(speed);
-    const cameraRoadX = roadCenterX(-8);
+    const cameraRoadX = roadCenterX(player.position.z - 13);
     if (freeRoam) {
       const behindX = player.position.x - Math.sin(heading) * 10;
       const behindZ = player.position.z + Math.cos(heading) * 10;
@@ -1663,10 +1662,20 @@ try {
       camera.position.set(player.position.x, 2.15, player.position.z + 0.25);
       camera.lookAt(player.position.x, 1.65, player.position.z - 22);
     } else {
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraRoadX + player.userData.laneOffset * 0.35, 3, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, 6.5, 3, dt);
-      camera.position.z = 12;
-      camera.lookAt(roadCenterX(-8) + player.userData.laneOffset * 0.2, 0.8, -8);
+      const chaseYaw = roadYaw(player.position.z);
+      const chaseTarget = new THREE.Vector3(
+        player.position.x - Math.sin(chaseYaw) * 10.5,
+        6.1,
+        player.position.z + Math.cos(chaseYaw) * 15.5
+      );
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, chaseTarget.x, 3.8, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, chaseTarget.y, 3.8, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, chaseTarget.z, 3.8, dt);
+      camera.lookAt(
+        player.position.x + Math.sin(chaseYaw) * 2.2,
+        1.05,
+        player.position.z - 17
+      );
     }
     statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
     updateRain(dt);
