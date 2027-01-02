@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
@@ -1012,14 +1013,61 @@ try {
     camera.position.set(player.position.x,6.5,12);
     statusLabel.textContent = "تم اختيار " + vehicleNames[selectedModelIndex];
   }
+  let importedPlayerModel = null;
+  let importedModelRequest = 0;
+  const vehicleLoader = new GLTFLoader();
   function applySelectedVehicle() {
     const replacement = makeCar(vehicleColors[selectedModelIndex], true, selectedModelIndex);
     player.clear();
     for (const child of replacement.children) player.add(child);
     player.userData.wheels = replacement.userData.wheels;
-    player.add(...headlamps, cabinGlow);
+    player.userData.indicatorLights = replacement.userData.indicatorLights;
     player.userData.headlamps = headlamps;
     player.userData.cabinGlow = cabinGlow;
+    player.add(...headlamps, cabinGlow);
+    if (importedPlayerModel) {
+      player.remove(importedPlayerModel);
+      importedPlayerModel = null;
+    }
+    // The repository's licensed Dacia Logan GLB is used for the selected Logan,
+    // while other showroom choices keep their existing vehicle-specific meshes.
+    if (selectedModelIndex === 2) {
+      const request = ++importedModelRequest;
+      statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
+      vehicleLoader.load("./dacia_logan.glb", (gltf) => {
+        if (request !== importedModelRequest || selectedModelIndex !== 2) return;
+        const model = gltf.scene;
+        model.updateMatrixWorld(true);
+        let bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const targetLength = 4.05;
+        const targetWidth = 1.92;
+        const scale = Math.min(targetLength / Math.max(size.z,size.x), targetWidth / Math.min(size.x,size.z), 1.8 / Math.max(size.y,0.001));
+        model.scale.setScalar(scale);
+        model.updateMatrixWorld(true);
+        bounds = new THREE.Box3().setFromObject(model);
+        const center = bounds.getCenter(new THREE.Vector3());
+        model.position.x -= center.x;
+        model.position.y -= bounds.min.y;
+        model.position.z -= center.z;
+        // Keep the imported body in the same forward (+Z) convention as game cars.
+        const normalized = new THREE.Group();
+        normalized.add(model);
+        normalized.rotation.y = 0;
+        player.add(normalized);
+        importedPlayerModel = normalized;
+        // Hide the procedural shell and interior only; retain the car's signal lamps.
+        for (const child of replacement.children) {
+          if (child.parent === player && child.userData !== undefined && !player.userData.indicatorLights?.includes(child)) {
+            child.visible = false;
+          }
+        }
+        statusLabel.textContent = "تم تحميل نموذج Dacia Logan GLB الحقيقي";
+      }, undefined, (error) => {
+        console.error("Dacia Logan GLB load failed:", error);
+        statusLabel.textContent = "تعذر تحميل نموذج Dacia Logan؛ تم الإبقاء على النموذج الاحتياطي";
+      });
+    }
   }
   garageOpenButton.addEventListener("click", openGarage);
   document.querySelector("#garage-close").addEventListener("click", closeGarage);
