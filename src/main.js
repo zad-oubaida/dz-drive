@@ -43,6 +43,20 @@ try {
   root.prepend(renderer.domElement);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
+  let composerFailed = false;
+  function renderFrame() {
+    if (!composerFailed) {
+      try {
+        composer.render();
+        return;
+      } catch (renderError) {
+        composerFailed = true;
+        console.error("DZ DRIVE post-processing disabled; using direct WebGL render:", renderError);
+        statusLabel.textContent = "تم تعطيل المؤثرات الثقيلة تلقائياً للحفاظ على ظهور اللعبة";
+      }
+    }
+    renderer.render(scene, camera);
+  }
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.42,0.42,0.86);
   bloomPass.threshold=0.84; bloomPass.strength=0.38; bloomPass.radius=0.28;
   composer.addPass(bloomPass);
@@ -1415,7 +1429,11 @@ try {
     if (garageOpen) {
       if(previewCar)previewCar.rotation.y+=dt*0.12;
       motionBlurPass.uniforms["damp"].value = 0.82;
-      composer.render();
+      renderFrame();
+      return;
+    }
+    if (paused) {
+      renderFrame();
       return;
     }
     elapsed += dt;
@@ -1650,7 +1668,7 @@ try {
     updateRain(dt);
     // Increase temporal blur gently with speed; keep it almost off at low speed.
     motionBlurPass.uniforms["damp"].value = THREE.MathUtils.clamp(0.82 + (speed / 235) * 0.105, 0.82, 0.925);
-    composer.render();
+    renderFrame();
   }
 
   requestAnimationFrame(animate);
@@ -1663,5 +1681,6 @@ try {
   });
 } catch (error) {
   errorLabel.textContent = "تعذر تشغيل اللعبة: " + error.message;
-  console.error(error);
+  errorLabel.style.display = "block";
+  console.error("DZ DRIVE startup error:", error);
 }
