@@ -589,3 +589,32 @@ body{background:radial-gradient(ellipse at 50% -20%,#24483b 0%,#0b1715 46%,#060b
 .garage-wiki-photo span,.garage-wiki-photo a{font-size:10px;color:#d2ded5}
 .garage-wiki-photo a{color:#f0d99c;text-decoration:underline}
 @media(max-width:650px){.garage-stage{min-height:250px}.garage-wiki-photo{max-width:125px}.garage-wiki-photo img{width:120px;height:76px}}
+
+
+/* Runtime visibility and layout correction: full-viewport WebGL canvas. */
+#game{width:100vw!important;max-width:none!important;height:100vh;min-height:100vh;margin:0;overflow:visible;isolation:isolate}
+#game>canvas{position:fixed!important;inset:0!important;display:block!important;width:100vw!important;height:100vh!important;max-width:none!important;z-index:0!important;pointer-events:none;background:none!important;box-shadow:none!important;animation:none!important}
+.topbar,.hint,.route-map-wrap,.garage-open,.boost-panel,.touch-controls,.bottom-bar,#error{position:fixed;z-index:100}
+.topbar{top:0;left:0;right:0}
+.hint{top:88px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);text-align:center;white-space:nowrap}
+.route-map-wrap{z-index:110}
+.garage-open{z-index:120}
+.boost-panel{top:84px;right:22px;max-width:calc(100vw - 320px);flex-wrap:wrap}
+.touch-controls{left:16px;right:16px;bottom:64px;margin:0;padding:8px 12px;background:linear-gradient(180deg,transparent,rgba(4,12,10,.76));border:0;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.touch-controls .control-btn{pointer-events:auto}
+.bottom-bar{left:0;right:0;bottom:0;margin:0}
+#error{left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(680px,90vw)}
+@media(max-width:900px){
+.topbar{padding:10px 12px}
+.boost-panel{top:auto;bottom:64px;left:50%;right:auto;transform:translateX(-50%);width:min(94vw,520px);max-width:94vw;justify-content:center;gap:8px;padding:8px 10px;border-radius:16px}
+.hint{top:72px;font-size:11px}
+.touch-controls{bottom:116px}
+.bottom-bar{padding:9px 12px}
+}
+@media(max-width:650px){
+.route-map-wrap{top:116px;left:8px;width:160px}
+#route-map{height:112px}
+.garage-open{top:76px;right:8px;font-size:12px;padding:9px 12px}
+.touch-controls{bottom:118px}
+.boost-panel{bottom:66px;font-size:11px}
+}
