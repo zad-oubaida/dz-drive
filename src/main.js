@@ -1745,6 +1745,8 @@ try {
   // Manual indicators: J = left, L = right, K = cancel. Steering input
   // still flashes the corresponding side automatically when no manual signal is set.
   let manualSignalDirection=0;
+  let hazardLights=false;
+  // H toggles both hazard indicators; J/L select a side and K cancels it.
   // Manual clutch and five-speed transmission: hold C, tap E/Q to shift.
   let clutchPedal=0,currentGear=1,engineRpm=950,gearLock=false;
   const gearRatios=[0,3.25,2.05,1.42,1.0,0.78];
@@ -1752,9 +1754,10 @@ try {
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
     keys.add(key);
-    if (key === "j") manualSignalDirection = -1;
-    else if (key === "l") manualSignalDirection = 1;
-    else if (key === "k") manualSignalDirection = 0;
+    if (key === "j") { hazardLights=false; manualSignalDirection = -1; }
+    else if (key === "l") { hazardLights=false; manualSignalDirection = 1; }
+    else if (key === "k") { hazardLights=false; manualSignalDirection = 0; }
+    else if (key === "h" && !event.repeat) hazardLights = !hazardLights;
   });
   addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
   addEventListener("blur", () => keys.clear());
@@ -2138,20 +2141,20 @@ try {
     }
     const driverSteer = player.userData.steeringAngle || 0;
     // Turn signals blink on the side the driver is steering toward.
-    const playerSignal = manualSignalDirection || (Math.abs(steering) > 0 ? Math.sign(steering) : 0);
+    const playerSignal = hazardLights ? 0 : (manualSignalDirection || (Math.abs(steering) > 0.035 ? Math.sign(steering) : 0));
     player.userData.signalDirection = playerSignal;
     player.userData.signalUntil = playerSignal ? elapsed + 0.18 : 0;
     const blinkOn = Math.floor(elapsed * 2.8) % 2 === 0;
-    const updateIndicators = (vehicle, direction, active) => {
+    const updateIndicators = (vehicle, direction, active, hazards=false) => {
       for (const lamp of vehicle.userData.indicatorLights || []) {
         const side = Math.sign(lamp.position.x);
-        const selected = direction !== 0 && side === direction;
+        const selected = hazards || (direction !== 0 && side === direction);
         const lit = active && selected && blinkOn;
         lamp.material.emissiveIntensity = lit ? 2.6 : 0;
         lamp.material.color.setHex(lit ? 0xffc15b : 0x6f4a20);
       }
     };
-    updateIndicators(player, playerSignal, true);
+    updateIndicators(player, playerSignal, true, hazardLights);
     if(player.userData.driverHead) player.userData.driverHead.rotation.y=THREE.MathUtils.damp(player.userData.driverHead.rotation.y,-driverSteer*0.16,7,dt);
     if(player.userData.steeringWheel) player.userData.steeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.steeringWheel.rotation.z,-driverSteer*0.48,9,dt);
     if(player.userData.cabinSteeringWheel) player.userData.cabinSteeringWheel.rotation.z=THREE.MathUtils.damp(player.userData.cabinSteeringWheel.rotation.z,-driverSteer*0.52,9,dt);
