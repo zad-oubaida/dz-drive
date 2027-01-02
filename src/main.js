@@ -1,11 +1,4 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import { EffectComposer } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { AfterimagePass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/AfterimagePass.js";
-import { ShaderPass } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js";
-import { Reflector } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js";
-import L from "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/+esm";
+import * as THREE from "three";
 
 const root = document.querySelector("#game");
 const speedLabel = document.querySelector("#speed");
@@ -42,44 +35,11 @@ try {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.prepend(renderer.domElement);
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene,camera));
-  let composerFailed = false;
+  // Stable direct renderer: external post-processing modules are intentionally
+  // disabled until the base scene is confirmed visible on the target browser.
   function renderFrame() {
-    if (!composerFailed) {
-      try {
-        composer.render();
-        return;
-      } catch (renderError) {
-        composerFailed = true;
-        console.error("DZ DRIVE post-processing disabled; using direct WebGL render:", renderError);
-        statusLabel.textContent = "تم تعطيل المؤثرات الثقيلة تلقائياً للحفاظ على ظهور اللعبة";
-      }
-    }
     renderer.render(scene, camera);
   }
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.42,0.42,0.86);
-  bloomPass.threshold=0.84; bloomPass.strength=0.38; bloomPass.radius=0.28;
-  composer.addPass(bloomPass);
-
-  // Speed-dependent temporal afterimage: restrained to avoid distracting ghost trails.
-  const motionBlurPass = new AfterimagePass();
-  motionBlurPass.uniforms["damp"].value = 0.88;
-  composer.addPass(motionBlurPass);
-
-  // Subtle cinematic color grade with restrained saturation and warm highlights.
-  const colorGradePass = new ShaderPass({
-    uniforms: {
-      tDiffuse: { value: null },
-      brightness: { value: 0.015 },
-      contrast: { value: 1.055 },
-      saturation: { value: 1.08 },
-      warmTint: { value: new THREE.Vector3(1.018, 1.0, 0.978) }
-    },
-    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float brightness; uniform float contrast; uniform float saturation; uniform vec3 warmTint; varying vec2 vUv; void main(){vec4 src=texture2D(tDiffuse,vUv);vec3 c=(src.rgb-0.5)*contrast+0.5;c+=brightness;float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,saturation);c*=warmTint;gl_FragColor=vec4(max(c,0.0),src.a);}`
-  });
-  composer.addPass(colorGradePass);
 
   // Full lighting matrix: hemisphere base, warm key, cool fill and subtle rim.
   const ambientFill = new THREE.AmbientLight(0xffffff, 0.16);
@@ -260,15 +220,18 @@ try {
   road.frustumCulled = false;
   road.receiveShadow = true;
   scene.add(road);
-  // Limited planar puddle reflections: enabled only in wet-weather mode.
+  // Lightweight wet-road patches. Keep the base renderer independent of Reflector addons.
   const puddleReflectors = [];
-  for(const [x,z,w,h] of [[-11.8,-118,3.4,5.8],[11.5,-286,2.8,4.6]]){
-    const mirror=new Reflector(new THREE.PlaneGeometry(w,h),{clipBias:0.001,textureWidth:384,textureHeight:384,color:0x71838a});
-    mirror.rotation.set(-Math.PI/2, roadYaw(z), 0);
-    mirror.position.set(roadCenterX(z)+x,0.022,z);
-    mirror.visible=false;
-    scene.add(mirror);
-    puddleReflectors.push(mirror);
+  for (const [x,z,w,h] of [[-11.8,-118,3.4,5.8],[11.5,-286,2.8,4.6]]) {
+    const puddle = new THREE.Mesh(
+      new THREE.PlaneGeometry(w,h),
+      new THREE.MeshStandardMaterial({color:0x536a70,roughness:0.22,metalness:0.16,transparent:true,opacity:0.72})
+    );
+    puddle.rotation.set(-Math.PI/2,roadYaw(z),0);
+    puddle.position.set(roadCenterX(z)+x,0.024,z);
+    puddle.visible=false;
+    scene.add(puddle);
+    puddleReflectors.push(puddle);
   }
 
   // GPU-friendly rain: one dynamic line-segment buffer, not hundreds of Mesh objects.
@@ -1372,7 +1335,7 @@ try {
 
   const clock = new THREE.Clock();
   // Real local street map for Mohammadia / El Harrach. Roads and fuel POIs are fetched from OpenStreetMap data.
-  if (routeMapElement) {
+  if (routeMapElement && typeof L !== "undefined") {
     routeMap = L.map(routeMapElement, { zoomControl: true, attributionControl: true, scrollWheelZoom: true, dragging: true })
       .setView([36.7558, 3.1452], 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -1447,8 +1410,7 @@ try {
     const dt = Math.min(clock.getDelta(), 0.04);
     if (garageOpen) {
       if(previewCar)previewCar.rotation.y+=dt*0.12;
-      motionBlurPass.uniforms["damp"].value = 0.82;
-      renderFrame();
+        renderFrame();
       return;
     }
     if (paused) {
@@ -1689,7 +1651,6 @@ try {
     statusLabel.dataset.drivetrain="D"+currentGear+" | "+Math.round(engineRpm)+" RPM | CL "+Math.round(clutchPedal*100)+"%";
     updateRain(dt);
     // Increase temporal blur gently with speed; keep it almost off at low speed.
-    motionBlurPass.uniforms["damp"].value = THREE.MathUtils.clamp(0.82 + (speed / 235) * 0.105, 0.82, 0.925);
     renderFrame();
   }
 
@@ -1699,7 +1660,6 @@ try {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-    composer.setSize(innerWidth,innerHeight);bloomPass.setSize(innerWidth,innerHeight);
   });
   addEventListener("error", event => {
     errorLabel.textContent = "خطأ أثناء تشغيل اللعبة: " + (event.message || "خطأ JavaScript غير معروف");
