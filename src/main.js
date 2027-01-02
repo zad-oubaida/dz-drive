@@ -1067,6 +1067,20 @@ try {
     setTimeout(() => routeMap?.invalidateSize(), 300);
   }
 
+  // Distance-based LOD over recycled roadside and traffic pools.
+  const STREAM_NEAR = 95;
+  const STREAM_FAR = 225;
+  const TRAFFIC_FAR = 285;
+  function applyDistanceLod(object, distance, farLimit, shadowLimit = 85) {
+    object.visible = distance <= farLimit;
+    const shadowsEnabled = distance <= shadowLimit;
+    object.traverse(child => {
+      if (!child.isMesh) return;
+      if (child.userData.lodOriginalCastShadow === undefined) child.userData.lodOriginalCastShadow = child.castShadow;
+      child.castShadow = shadowsEnabled && child.userData.lodOriginalCastShadow;
+    });
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.04);
@@ -1144,6 +1158,7 @@ try {
       if (pit.position.z > 32) pit.position.z -= 490;
       pit.position.x = roadCenterX(pit.position.z) + pit.userData.roadOffset;
       pit.rotation.y = roadYaw(pit.position.z);
+      pit.visible = Math.abs(pit.position.z - player.position.z) <= STREAM_NEAR;
       pit.userData.hitCooldown = Math.max(0, (pit.userData.hitCooldown || 0) - dt);
       const longitudinalHit = Math.abs(pit.position.z - player.position.z) < 1.65;
       const lateralHit = Math.abs(pit.position.x - player.position.x) < 1.05;
@@ -1160,12 +1175,14 @@ try {
       if (edge.position.z > 32) edge.position.z -= 490;
       edge.position.x = roadCenterX(edge.position.z) + edge.userData.roadOffset;
       edge.rotation.y = roadYaw(edge.position.z);
+      edge.visible = Math.abs(edge.position.z - player.position.z) <= STREAM_FAR;
     }
     for (const post of roadside) {
       post.position.z += playerSpeed * dt;
       if (post.position.z > 32) post.position.z -= 490;
       post.position.x = roadCenterX(post.position.z) + post.userData.roadOffset;
       post.rotation.y = roadYaw(post.position.z);
+      post.visible = Math.abs(post.position.z - player.position.z) <= STREAM_FAR;
     }
     for (const rail of railSegments) {
       rail.z += playerSpeed * dt;
@@ -1173,12 +1190,14 @@ try {
       rail.mesh.position.z = rail.z;
       rail.mesh.position.x = roadCenterX(rail.z) + rail.side * 9.1;
       rail.mesh.rotation.y = roadYaw(rail.z);
+      rail.mesh.visible = Math.abs(rail.z - player.position.z) <= STREAM_FAR;
     }
     for (const item of scenery) {
       item.position.z += playerSpeed * dt;
       if (item.position.z > 42) item.position.z -= 490;
       item.position.x = roadCenterX(item.position.z) + item.userData.roadOffset;
       item.rotation.y = roadYaw(item.position.z);
+      applyDistanceLod(item, Math.abs(item.position.z - player.position.z), STREAM_FAR, STREAM_NEAR);
     }
 
     for (const car of traffic) {
@@ -1196,6 +1215,7 @@ try {
       }
       car.position.x = roadCenterX(car.position.z) + car.userData.laneOffset;
       car.rotation.y = roadYaw(car.position.z);
+      applyDistanceLod(car, Math.abs(car.position.z - player.position.z), TRAFFIC_FAR, STREAM_NEAR);
       if (Math.abs(car.userData.laneOffset - targetOffset) < 0.12) car.userData.lane = car.userData.targetLane;
 
       const relativeSpeed = playerSpeed - car.userData.speed;
