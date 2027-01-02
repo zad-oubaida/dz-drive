@@ -918,9 +918,9 @@ try {
   scene.add(player);
 
   // Showroom preview and selected vehicle model.
-  const vehicleNames = ["Renault Symbol","Peugeot 208","Dacia Logan","Hyundai Accent","Volkswagen Golf","Peugeot 301","Renault Clio","Dacia Sandero","SUV","Compact hatchback"];
-  const vehicleColors = [0x16734c,0xc7cbd0,0x243f79,0x9b3027,0x24282a,0xe5e3d8,0x174f3a,0x9a9da0,0x596b70,0xd5a52e];
-  let selectedModelIndex = 2; // Start with the imported Dacia Logan rather than the placeholder mesh.
+  const vehicleNames = ["Dacia Logan"];
+  const vehicleColors = [0x243f79];
+  let selectedModelIndex = 0; // Dacia Logan is the only selectable player vehicle.
   let garageOpen = false;
   let previewCar = makeCar(vehicleColors[0], false, 0);
   previewCar.position.set(0,0,0);
@@ -1007,7 +1007,7 @@ try {
     garageName.textContent = vehicleNames[selectedModelIndex];
     garageCount.textContent = String(selectedModelIndex + 1).padStart(2,"0") + " / " + String(vehicleNames.length).padStart(2,"0");
     loadWikipediaCarImage(vehicleNames[selectedModelIndex]);
-    if (selectedModelIndex === 2) {
+    if (selectedModelIndex === 0) {
       wikiStatus.textContent = "تحميل المجسم ثلاثي الأبعاد...";
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
         if (!garageOpen || request !== previewModelRequest || selectedModelIndex !== 2) return;
@@ -1073,7 +1073,7 @@ try {
     // overlapping the imported GLB body.
     const replacementParts = [...replacement.children];
     player.clear();
-    const useImportedLogan = selectedModelIndex === 2;
+    const useImportedLogan = selectedModelIndex === 0;
     // Do not add the procedural placeholder at all for the Logan. This prevents
     // blue box-like body, roof, cabin and wheel meshes from showing through/around the GLB.
     if (!useImportedLogan) {
@@ -1096,7 +1096,7 @@ try {
     }
     // The repository's licensed Dacia Logan GLB is used for the selected Logan,
     // while other showroom choices keep their existing vehicle-specific meshes.
-    if (selectedModelIndex === 2) {
+    if (selectedModelIndex === 0) {
       const request = ++importedModelRequest;
       statusLabel.textContent = "تحميل نموذج Dacia Logan ثلاثي الأبعاد...";
       vehicleLoader.load("./dacia_logan.glb", (gltf) => {
@@ -1134,7 +1134,7 @@ try {
       }, undefined, (error) => {
         console.error("Dacia Logan GLB load failed:", error);
         // Restore the procedural fallback only when the real GLB cannot be loaded.
-        if (request === importedModelRequest && selectedModelIndex === 2) {
+        if (request === importedModelRequest && selectedModelIndex === 0) {
           for (const child of replacementParts) {
             if (child.parent !== player) player.add(child);
           }
