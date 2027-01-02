@@ -1178,7 +1178,9 @@ try {
     bounds = new THREE.Box3().setFromObject(model);
     const center = bounds.getCenter(new THREE.Vector3());
     model.position.x -= center.x;
-    model.position.y -= bounds.min.y;
+    // Keep the lowest tyre/body point just above the road plane (Y=0).
+    // A tiny physical clearance avoids z-fighting without making the car appear airborne.
+    model.position.y -= bounds.min.y - 0.025;
     model.position.z -= center.z;
     return model;
   }
@@ -1354,7 +1356,7 @@ try {
   document.querySelector("#garage-start").addEventListener("click", () => {
     applySelectedVehicle();
     closeGarage();
-    player.position.set(roadCenterX(5),0,5);
+    player.position.set(roadCenterX(5),0.025,5);
     player.userData.laneOffset = 0;
     speed = 0;
   });
@@ -2080,9 +2082,11 @@ try {
     // Spring-damper response when a wheel crosses a pothole.
     player.userData.suspensionOffset = player.userData.suspensionOffset || 0;
     player.userData.suspensionVelocity = player.userData.suspensionVelocity || 0;
-    player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 34 - player.userData.suspensionVelocity * 8.5) * dt;
+    player.userData.suspensionVelocity += (-player.userData.suspensionOffset * 48 - player.userData.suspensionVelocity * 12.5) * dt;
     player.userData.suspensionOffset += player.userData.suspensionVelocity * dt;
-    player.position.y = player.userData.suspensionOffset;
+    // Limit suspension travel so the chassis stays planted over the road surface.
+    player.userData.suspensionOffset = THREE.MathUtils.clamp(player.userData.suspensionOffset, -0.035, 0.075);
+    player.position.y = 0.025 + player.userData.suspensionOffset;
     player.userData.potholeShake = Math.max(0, (player.userData.potholeShake || 0) - dt);
     // Longitudinal weight transfer: nose dips under braking and lifts slightly under power.
     const pitchTarget = braking ? 0.032 : (accelerating && !clutchPedal ? -0.012 : 0);
@@ -2107,7 +2111,8 @@ try {
       const lateralHit = Math.abs(pit.position.x - player.position.x) < 1.05;
       if (longitudinalHit && lateralHit && pit.userData.hitCooldown <= 0) {
         pit.userData.hitCooldown = 1.1;
-        player.userData.suspensionVelocity = (player.userData.suspensionVelocity || 0) + 2.6;
+        // A pothole gives a short, damped suspension kick rather than launching the car.
+        player.userData.suspensionVelocity = (player.userData.suspensionVelocity || 0) + 0.72;
         player.userData.potholeShake = 0.22;
         speed = Math.max(0, speed - 5.5);
         lateralVelocity += (Math.random() - 0.5) * 1.3;
