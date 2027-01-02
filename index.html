@@ -87,6 +87,24 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 .garage-stage:before{content:"";position:absolute;inset:auto -10% -38% 8%;height:70%;z-index:-1;border-radius:50%;background:radial-gradient(ellipse,rgba(0,220,255,.18),transparent 68%);filter:blur(12px)}
 .garage-glow{position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,transparent 0 58%,rgba(0,0,0,.22)),repeating-linear-gradient(0deg,transparent 0 46px,rgba(105,220,235,.045) 47px 48px);pointer-events:none}
 .garage-stage-copy{display:grid;justify-items:start;align-content:end;gap:7px;max-width:520px;text-shadow:0 2px 8px #000}
+.garage-stage{grid-template-columns:minmax(0,1fr) minmax(230px,300px)}
+.garage-stage:after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 42% 48%,rgba(117,235,255,.18),transparent 34%),linear-gradient(118deg,transparent 35%,rgba(255,255,255,.055) 48%,transparent 61%);mix-blend-mode:screen}
+.garage-info-card{align-self:center;position:relative;padding:18px;border:1px solid rgba(139,239,255,.45);border-radius:14px;background:linear-gradient(150deg,rgba(14,37,46,.88),rgba(3,12,18,.92));box-shadow:0 0 22px rgba(0,210,255,.12),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(12px);overflow:hidden}
+.garage-info-card:before{content:"";position:absolute;inset:-70% -30%;background:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.10) 49%,transparent 56%);transform:translateX(-45%);animation:garage-card-shine 6s ease-in-out infinite;pointer-events:none}
+@keyframes garage-card-shine{0%,35%{transform:translateX(-45%)}70%,100%{transform:translateX(45%)}}
+.garage-info-top{display:flex;justify-content:space-between;gap:8px;color:var(--cyan);font:10px 'Russo One',sans-serif;letter-spacing:.1em}
+.garage-info-top b{color:#d7e8ed;font-weight:400}
+.garage-info-card h2{margin-top:13px;font:22px 'Russo One',sans-serif;color:#fff;text-shadow:0 0 16px rgba(83,239,255,.45)}
+.garage-info-subtitle{margin:3px 0 15px;color:#a9c3ca;font-size:12px}
+.garage-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.garage-info-grid>div{min-width:0;padding:10px;border-radius:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.garage-info-grid small{display:block;color:#9bb6bf;font-size:10px;margin-bottom:5px}
+.garage-info-grid strong{display:block;color:#f2fbff;font-size:13px;line-height:1.35}
+.garage-info-note{margin-top:12px;color:#9fb7be;font-size:10px;line-height:1.6}
+.garage-stage .garage-controls{grid-column:1/-1}
+.garage-stage{box-shadow:inset 0 0 70px rgba(0,220,255,.12),0 18px 70px rgba(0,0,0,.35),0 0 28px rgba(0,210,255,.08)}
+.garage-stage-copy #garage-car-name{text-shadow:0 0 12px rgba(83,239,255,.8),0 0 32px rgba(83,239,255,.42)}
+
 .garage-stage-copy>span{color:var(--cyan);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
 .garage-stage-copy>small{color:#b9cbd0;font-size:13px}
 #garage-car-name{font:italic clamp(28px,6vw,52px) 'Russo One',sans-serif;text-shadow:0 0 20px var(--cyan)}
@@ -101,6 +119,10 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 @media(max-width:700px){
 .garage-panel{padding:12px;gap:10px}
 .garage-stage{grid-template-columns:1fr;align-content:end;min-height:250px;padding:15px;gap:14px}
+.garage-info-card{width:100%;max-width:440px;justify-self:end;padding:12px}
+.garage-info-card h2{font-size:18px}
+.garage-info-grid{gap:6px}
+.garage-info-grid>div{padding:8px}
 .garage-stage-copy{max-width:100%}
 .garage-wiki-photo{max-width:150px}
 .garage-controls{justify-content:flex-end}
@@ -144,7 +166,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
   <section id="garage" class="garage" hidden aria-label="معرض السيارات">
     <div class="garage-panel">
       <header class="garage-header"><div><span class="garage-kicker">DZ DRIVE / SHOWROOM</span><h1>اختر سيارتك</h1><p>صالة العرض الحالية — ستُضاف سيارات أخرى بعد تجهيز نماذجها ثلاثية الأبعاد</p></div><button id="garage-close" type="button" aria-label="إغلاق المعرض">✕</button></header>
-      <div class="garage-stage"><div class="garage-glow"></div><div class="garage-stage-copy"><span>السيارة المختارة</span><strong id="garage-car-name">Dacia Logan</strong><small>عرض ثلاثي الأبعاد داخل صالة عرض</small><div class="garage-wiki-photo"><img id="garage-wiki-image" alt="صورة حقيقية للسيارة من Wikimedia Commons" hidden><span id="garage-wiki-status">جاري البحث عن صورة موثقة من ويكيبيديا...</span><a id="garage-wiki-source" href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" hidden>مصدر الصورة: Wikimedia Commons</a></div></div><div class="garage-controls"><button id="garage-prev" type="button" aria-label="السيارة السابقة">‹</button><span id="garage-count">01 / 01</span><button id="garage-next" type="button" aria-label="السيارة التالية">›</button></div></div>
+      <div class="garage-stage"><div class="garage-glow"></div><div class="garage-stage-copy"><span>السيارة المختارة</span><strong id="garage-car-name">Dacia Logan</strong><small>عرض ثلاثي الأبعاد داخل صالة عرض</small><div class="garage-wiki-photo"><img id="garage-wiki-image" alt="صورة حقيقية للسيارة من Wikimedia Commons" hidden><span id="garage-wiki-status">جاري البحث عن صورة موثقة من ويكيبيديا...</span><a id="garage-wiki-source" href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" hidden>مصدر الصورة: Wikimedia Commons</a></div></div><aside class="garage-info-card" aria-label="بطاقة معلومات السيارة"><div class="garage-info-top"><span>VEHICLE PROFILE</span><b id="garage-info-index">01 / 01</b></div><h2 id="garage-info-title">Dacia Logan</h2><p class="garage-info-subtitle">معلومات السيارة المختارة</p><div class="garage-info-grid"><div><small>الشركة</small><strong id="garage-info-maker">Dacia</strong></div><div><small>الفئة</small><strong id="garage-info-class">سيدان</strong></div><div><small>الاستخدام</small><strong id="garage-info-use">عائلية / يومية</strong></div><div><small>حالة النموذج</small><strong id="garage-info-model">معاينة ثلاثية الأبعاد</strong></div></div><p class="garage-info-note">المواصفات الميكانيكية التفصيلية تختلف حسب سنة الصنع والفئة؛ لن نعرض أرقاماً غير موثقة.</p></aside><div class="garage-controls"><button id="garage-prev" type="button" aria-label="السيارة السابقة">‹</button><span id="garage-count">01 / 01</span><button id="garage-next" type="button" aria-label="السيارة التالية">›</button></div></div>
       <footer class="garage-footer"><span>السيارة المتاحة حالياً: Dacia Logan</span><button id="garage-start" type="button">اعتماد السيارة والانطلاق</button></footer>
     </div>
   </section>
