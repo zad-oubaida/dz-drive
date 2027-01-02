@@ -831,6 +831,18 @@ try {
   const lanes = [-5.4, 0, 5.4];
   function makeCar(color, isPlayer = false, modelIndex = 0) {
     const car = new THREE.Group();
+    // Soft contact shadow anchors the player chassis visually to the road surface.
+    if (isPlayer) {
+      const contactShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(1,32),
+        new THREE.MeshBasicMaterial({color:0x090d0e,transparent:true,opacity:0.24,depthWrite:false})
+      );
+      contactShadow.rotation.x=-Math.PI/2;
+      contactShadow.scale.set(1.05,1.92,1);
+      contactShadow.position.set(0,0.014,0);
+      contactShadow.renderOrder=1;
+      car.add(contactShadow);
+    }
     const indicatorLights = [];
     const profiles = [
       { name: "Renault Symbol", width: 1.9, length: 3.9, cabinW: 1.48, cabinH: 0.67, cabinL: 1.85, cabinY: 1.34, hoodL: 1.12 },
@@ -1482,7 +1494,7 @@ try {
   document.querySelector("#garage-start").addEventListener("click", () => {
     applySelectedVehicle();
     closeGarage();
-    player.position.set(roadCenterX(5),0.025,5);
+    player.position.set(roadCenterX(5),0,5);
     player.userData.laneOffset = 0;
     speed = 0;
   });
